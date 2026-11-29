@@ -804,7 +804,7 @@ export function MassServicesPage() {
                 renderItem={(x, ii, h, drag) => {
                   const it = g.items.find(i => i.key === x.id)!
                   return editing?.kind === 'service' && editing.key === it.key ? (
-                    <ServiceForm serviceKey={it.key} initial={{ name: it.label, groupKey: g.key, slots: slotCount(it), slotLabels: labelsFor(slotCount(it), it.slotLabels), link: it.link ?? '' }} onDone={done} />
+                    <ServiceForm serviceKey={it.key} initial={{ name: it.label, groupKey: g.key, slots: slotCount(it), slotLabels: labelsFor(slotCount(it), it.slotLabels), link: it.link ?? '', response: it.response ?? '' }} onDone={done} />
                   ) : (
                     <div className={`flex items-start gap-1 border-t p-2 ${drag ? 'border-indigo-400 bg-white shadow-lg ring-2 ring-indigo-500/30 dark:bg-slate-900' : 'border-slate-100 dark:border-slate-800'}`}>
                       {gripBtn(h, it.label, "mt-0.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800")}
@@ -815,7 +815,7 @@ export function MassServicesPage() {
                       <div className="min-w-0 flex-1 py-1.5">
                         <p className="break-words font-semibold">{it.label}</p>
                         {slotCount(it) > 1 && <p className="break-words text-sm text-slate-500">{slotsOf(it).map(n => slotText(it, n)).join(' · ')}</p>}
-                        {it.link && <LinkActions name={it.label} link={it.link} />}
+                        <ServiceExtras name={it.label} link={it.link} response={it.response} />
                       </div>
                       <button className={iconBtn} disabled={off} onClick={() => setEditing({ kind: 'service', key: it.key })} aria-label={`${t('edit')}: ${it.label}`}>
                         <PencilIcon className="size-4 text-slate-500" />
@@ -829,7 +829,7 @@ export function MassServicesPage() {
               />
 
               {editing?.kind === 'newService' && editing.group === g.key ? (
-                <ServiceForm serviceKey={null} initial={{ name: '', groupKey: g.key, slots: 1, slotLabels: [], link: '' }} onDone={done} />
+                <ServiceForm serviceKey={null} initial={{ name: '', groupKey: g.key, slots: 1, slotLabels: [], link: '', response: '' }} onDone={done} />
               ) : (
                 <button
                   onClick={() => setEditing({ kind: 'newService', group: g.key })}
@@ -863,34 +863,41 @@ export function MassServicesPage() {
   )
 }
 
-/** A service's link: open it, or send it (the share sheet on a phone, else copied). */
-function LinkActions({ name, link }: { name: string; link: string }) {
+/** A service's response words (as written, line breaks kept) and its link: open it, or send both (the share sheet on a phone, else copied). */
+function ServiceExtras({ name, link, response }: { name: string; link?: string | null; response?: string | null }) {
   const { t } = useI18n()
+  if (!link && !response) return null
   async function send() {
+    const text = [name, response].filter(Boolean).join('\n')
     try {
-      if (navigator.share) return await navigator.share({ title: name, text: name, url: link })
+      if (navigator.share) return await navigator.share(link ? { title: name, text, url: link } : { title: name, text })
     } catch (e) {
       if ((e as Error).name === 'AbortError') return
     }
     try {
-      await navigator.clipboard.writeText(`${name}\n${link}`)
-      toast(t('massLinkCopied'))
+      await navigator.clipboard.writeText([text, link].filter(Boolean).join('\n'))
+      toast(t('massCopied'))
     } catch {
       toast(t('massCopyFailed'))
     }
   }
   const chip = 'inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold'
   return (
-    <div className="mt-1.5 flex flex-wrap gap-1.5">
-      <a href={link} target="_blank" rel="noreferrer" className={`${chip} bg-red-50 text-red-700 hover:bg-red-100 dark:bg-red-500/10 dark:text-red-300 dark:hover:bg-red-500/20`}>
-        <LinkIcon className="size-3.5" />
-        {t('massOpenLink')}
-      </a>
-      <button type="button" onClick={send} className={`${chip} bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-500/10 dark:text-emerald-300 dark:hover:bg-emerald-500/20`}>
-        <ShareIcon className="size-3.5" />
-        {t('massShareLink')}
-      </button>
-    </div>
+    <>
+      {response && <p className="mt-1.5 whitespace-pre-line break-words rounded-lg bg-amber-50 px-3 py-2 text-sm leading-relaxed text-amber-900 dark:bg-amber-500/10 dark:text-amber-100">{response}</p>}
+      <div className="mt-1.5 flex flex-wrap gap-1.5">
+        {link && (
+          <a href={link} target="_blank" rel="noreferrer" className={`${chip} bg-red-50 text-red-700 hover:bg-red-100 dark:bg-red-500/10 dark:text-red-300 dark:hover:bg-red-500/20`}>
+            <LinkIcon className="size-3.5" />
+            {t('massOpenLink')}
+          </a>
+        )}
+        <button type="button" onClick={send} className={`${chip} bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-500/10 dark:text-emerald-300 dark:hover:bg-emerald-500/20`}>
+          <ShareIcon className="size-3.5" />
+          {t('massSend')}
+        </button>
+      </div>
+    </>
   )
 }
 
@@ -898,7 +905,7 @@ function LinkActions({ name, link }: { name: string; link: string }) {
 function ServiceForm({ serviceKey, initial, onDone }: { serviceKey: string | null; initial: ServiceInput; onDone: () => void }) {
   const { t } = useI18n()
   const { online } = useStore()
-  const { groups, linksReady } = useMass()
+  const { groups, linksReady, responsesReady } = useMass()
   const [d, setD] = useState(initial)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -967,6 +974,12 @@ function ServiceForm({ serviceKey, initial, onDone }: { serviceKey: string | nul
             </div>
           ))}
       </div>
+      {/* the response's words: Coptic in Arabic letters, two lines by default (Enter starts a new line) */}
+      <label className="flex flex-col gap-1.5">
+        <span className="text-sm font-semibold">{t('massResponse')}</span>
+        <textarea rows={2} className={`${input} resize-y leading-relaxed`} value={d.response} placeholder={t('phMassResponse')} onChange={e => setD({ ...d, response: e.target.value })} disabled={busy || !responsesReady} />
+        {!responsesReady && <span className="text-xs text-amber-700 dark:text-amber-300">{t('massResponseMissing')}</span>}
+      </label>
       <label className="flex flex-col gap-1.5">
         <span className="flex items-center gap-1.5 text-sm font-semibold">
           <LinkIcon className="size-4 text-slate-500" />

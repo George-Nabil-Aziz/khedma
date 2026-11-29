@@ -18,6 +18,8 @@ export type MassItem = {
   slotLabels?: string[]
   /** a link to the response (YouTube or anything), to open or send (041) */
   link?: string | null
+  /** the response in Coptic written in Arabic letters, a line or two (043) */
+  response?: string | null
 }
 
 /** The most lines one service can have (the database allows the same, 042). */
@@ -223,9 +225,11 @@ type State = {
   colorsReady: boolean
   /** false until 041 is run: no link column on the services yet */
   linksReady: boolean
+  /** false until 043 is run: no response text on the services yet */
+  responsesReady: boolean
 }
 
-const EMPTY: State = { masses: [], classes: [], children: [], loaded: false, error: null, groups: MASS_GROUPS, servicesReady: false, colorsReady: false, linksReady: false }
+const EMPTY: State = { masses: [], classes: [], children: [], loaded: false, error: null, groups: MASS_GROUPS, servicesReady: false, colorsReady: false, linksReady: false, responsesReady: false }
 
 let state: State = EMPTY
 const listeners = new Set<() => void>()
@@ -264,9 +268,13 @@ export async function loadMass() {
   const error = masses.error ?? classRows.error ?? children.error
   if (error) return set({ loaded: true, error: error.message })
   // the 037 list: missing tables or any failure → the built-in list, silently
-  let sv = await supabase.from('mass_services').select('key,group_key,name,slots,slot_labels,position,link')
+  // newest columns first, then without them: response (043), link (041)
+  const base = 'key,group_key,name,slots,slot_labels,position'
+  let sv = await supabase.from('mass_services').select(`${base},link,response`)
+  const responsesReady = !sv.error
+  if (sv.error) sv = (await supabase.from('mass_services').select(`${base},link`)) as typeof sv // 043 not run yet
   const linksReady = !sv.error
-  if (sv.error) sv = (await supabase.from('mass_services').select('key,group_key,name,slots,slot_labels,position')) as typeof sv // 041 not run yet
+  if (sv.error) sv = (await supabase.from('mass_services').select(base)) as typeof sv // 041 not run yet
   let g = await supabase.from('mass_service_groups').select('key,title,position,color')
   if (g.error) g = (await supabase.from('mass_service_groups').select('key,title,position')) as typeof g // 040 not run yet
   const ready = !g.error && !sv.error
@@ -274,6 +282,7 @@ export async function loadMass() {
     groups: ready ? fromRows(g.data as GroupRow[], sv.data as ServiceRow[]) : MASS_GROUPS,
     servicesReady: ready,
     linksReady: ready && linksReady,
+    responsesReady: ready && responsesReady,
     loaded: true,
     error: null,
     masses: masses.data as Mass[],
@@ -284,7 +293,7 @@ export async function loadMass() {
 }
 
 type GroupRow = { key: string; title: string; position: number; color?: string | null }
-type ServiceRow = { key: string; group_key: string; name: string; slots: number; slot_labels: string[] | null; position: number; link?: string | null }
+type ServiceRow = { key: string; group_key: string; name: string; slots: number; slot_labels: string[] | null; position: number; link?: string | null; response?: string | null }
 
 /**
  * The schedule from the 037 tables — they hold the whole list (groups and services are added, moved and
@@ -306,6 +315,7 @@ function fromRows(gs: GroupRow[], ss: ServiceRow[]): MassGroup[] {
           label: s.name.trim(),
           ...(s.slots > 1 ? { slots: s.slots, slotLabels: s.slot_labels ?? [] } : {}),
           link: s.link?.trim() || null,
+          response: s.response?.trim() || null,
         })),
     }))
 }
@@ -361,7 +371,7 @@ export function updateGroup(key: string, title: string, color: string | null): P
 /** الخدمات: delete a group and its services (the database cascades). */
 export const deleteGroup = (key: string) => write(() => supabase.from('mass_service_groups').delete().eq('key', key))
 
-export type ServiceInput = { name: string; groupKey: string; slots: number; slotLabels: string[]; link: string }
+export type ServiceInput = { name: string; groupKey: string; slots: number; slotLabels: string[]; link: string; response: string }
 
 /** "youtube.com/…" → "https://youtube.com/…"; empty → null. */
 export function normalizeLink(link: string): string | null {
@@ -379,6 +389,7 @@ const serviceRow = (key: string, d: ServiceInput, position: number) => ({
   position,
   // the link column exists only after 041: leave it out until then
   ...(state.linksReady ? { link: normalizeLink(d.link) } : {}),
+  ...(state.responsesReady ? { response: d.response.trim() || null } : {}),
 })
 
 /** الخدمات: a new service at the end of its group. */
