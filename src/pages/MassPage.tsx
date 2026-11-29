@@ -27,6 +27,7 @@ import {
   MAX_SLOTS,
   type ServiceInput,
   type MassItem,
+  type MassGroup,
   createMass,
   deleteChild,
   deleteClass,
@@ -329,6 +330,9 @@ function LongTag() {
   const { t } = useI18n()
   return <span className="ms-1.5 inline-block whitespace-nowrap rounded-full border border-dashed border-red-500 px-2 py-px align-middle text-xs font-bold text-red-600 dark:text-red-400">{t('massLongResponse')}</span>
 }
+/** The key the altar children are saved under (as if a service), and the colour of their title row. */
+const ALTAR = '__altar'
+const ALTAR_FILL = 'B6D7A8'
 const VIEW_KEY = 'massView'
 const COLLAPSED_KEY = 'massCollapsed'
 const SERVICES_COLLAPSED_KEY = 'massServicesCollapsed'
@@ -339,7 +343,7 @@ const outBtn = 'flex min-w-0 items-center justify-center gap-1.5 rounded-lg px-2
 export function MassPage({ id }: { id: string }) {
   const { t } = useI18n()
   const { online } = useStore()
-  const { masses, classes, children, loaded, groups } = useMass()
+  const { masses, classes, children, loaded, groups: services } = useMass()
   const [exporting, setExporting] = useState(false)
   const [rows, setRows] = useState<Record<string, MassAssignment> | null>(null)
   const [error, setError] = useState('')
@@ -366,6 +370,13 @@ export function MassPage({ id }: { id: string }) {
   const mass = masses.find(m => m.id === id)
   if (!loaded || !rows) return <Loading />
   if (!mass) return <p className="py-10 text-center text-slate-500">{t('massNotFound')}</p>
+
+  // الولاد اللى هتقف على المذبح: one more group at the end, a line per child (picked like a service).
+  // On screen: the lines picked so far and one empty one to add the next; in the exports only up to the last picked.
+  const altarLast = Math.max(0, ...Object.values(rows).filter(a => a.service_key === ALTAR && (a.class_id || a.child_id)).map(a => a.slot))
+  const altarGroup = (n: number): MassGroup => ({ key: ALTAR, title: t('massAltar'), color: ALTAR_FILL, items: [{ key: ALTAR, label: t('massAltarLine'), slots: n }] })
+  const groups = [...services, altarGroup(Math.min(MAX_SLOTS, altarLast + 1))]
+  const exportGroups = altarLast ? [...services, altarGroup(altarLast)] : services
 
   /** Pick a class (child cleared) or a child; shown at once, saved to Supabase, undone if it fails. */
   async function change(service: string, slot: number, patch: { class_id: string | null; child_id: string | null }) {
@@ -494,7 +505,7 @@ export function MassPage({ id }: { id: string }) {
   )
 
   /** This mass as the exports need it, with the saved service names and order. */
-  const sheetData = () => ({ dateText: dmy(mass!.mass_date), copticText: copticDate(mass!.mass_date), groups, rows: rows ?? {}, classes, children })
+  const sheetData = () => ({ dateText: dmy(mass!.mass_date), copticText: copticDate(mass!.mass_date), groups: exportGroups, rows: rows ?? {}, classes, children })
   const headings = () => ({ servant: t('massServant'), served: t('massServed'), service: t('massService') })
 
   // each file is built only when asked for (exceljs and html2canvas are big libraries)
@@ -540,6 +551,7 @@ export function MassPage({ id }: { id: string }) {
 
   return (
     <div className="mx-auto max-w-5xl space-y-5 pb-16">
+      <MassTabs active="masses" />
       <button onClick={() => go('/masses')} className="flex items-center gap-2 text-sm font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200">
         <ArrowBackIcon className="size-4" />
         {t('massList')}
