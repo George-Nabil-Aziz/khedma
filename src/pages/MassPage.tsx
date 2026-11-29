@@ -84,24 +84,50 @@ function OfflineNote() {
   )
 }
 
-/** العدد: each child serving in this mass, how many lines, and — folded under the name — what they do. */
+const COUNTS_BY_KEY = 'massCountsBy'
+
+/**
+ * العدد, by المخدومين (each child serving in this mass) or by الخدام (each servant class): how many
+ * lines, and — folded under the name — what they do.
+ */
 function CountsTable({ rows }: { rows: Record<string, MassAssignment> }) {
   const { t } = useI18n()
   const { classes, children, groups } = useMass()
-  const counts = massCounts(rows, children, classes)
+  const [by, setByState] = useState<'children' | 'servants'>(() => (load(COUNTS_BY_KEY) === 'servants' ? 'servants' : 'children'))
+  const setBy = (v: 'children' | 'servants') => {
+    setByState(v)
+    save(COUNTS_BY_KEY, v)
+  }
   const all = duties({ groups, rows, children }, t('massAltarDuty'))
+  const childName = (id: string | null) => children.find(c => c.id === id)?.name
+  const entries =
+    by === 'children'
+      ? massCounts(rows, children, classes).map(x => ({ id: x.child.id, name: x.child.name, cls: x.cls, count: x.count, mine: all.filter(d => d.childId === x.child.id) }))
+      : classes
+          .map(c => ({ id: c.id, name: c.name, cls: undefined as MassClass | undefined, dot: c.id, mine: all.filter(d => d.classId === c.id) }))
+          .filter(x => x.mine.length)
+          .map(x => ({ ...x, count: x.mine.length }))
   const [closed, setClosed] = useState<string[]>([])
-  const anyOpen = counts.some(x => !closed.includes(x.child.id))
+  const anyOpen = entries.some(x => !closed.includes(x.id))
   const toggle = (id: string) => setClosed(c => (c.includes(id) ? c.filter(x => x !== id) : [...c, id]))
+  const tab = (on: boolean) => `min-w-0 rounded-md px-4 py-1.5 text-sm font-semibold ${on ? 'bg-white text-indigo-700 shadow-sm dark:bg-slate-700 dark:text-indigo-300' : 'text-slate-600 dark:text-slate-300'}`
   return (
     <div className="space-y-3">
+      <div role="group" className="grid grid-cols-2 rounded-lg bg-slate-100 p-0.5 sm:inline-grid dark:bg-slate-800">
+        <button className={tab(by === 'children')} aria-pressed={by === 'children'} onClick={() => setBy('children')}>
+          {t('massByServed')}
+        </button>
+        <button className={tab(by === 'servants')} aria-pressed={by === 'servants'} onClick={() => setBy('servants')}>
+          {t('massByServants')}
+        </button>
+      </div>
       <div className="flex items-center gap-2">
         <p className="flex-1 font-semibold">
-          {t('massChildrenServing')}: <span dir="ltr">{counts.length}</span>
+          {t(by === 'children' ? 'massChildrenServing' : 'massServantsServing')}: <span dir="ltr">{entries.length}</span>
         </p>
-        {counts.length > 0 && (
+        {entries.length > 0 && (
           <button
-            onClick={() => setClosed(anyOpen ? counts.map(x => x.child.id) : [])}
+            onClick={() => setClosed(anyOpen ? entries.map(x => x.id) : [])}
             className="shrink-0 whitespace-nowrap rounded-xl border border-slate-300 px-4 py-1.5 text-sm font-semibold text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
           >
             {anyOpen ? t('massCollapseAll') : t('massExpandAll')}
@@ -109,17 +135,19 @@ function CountsTable({ rows }: { rows: Record<string, MassAssignment> }) {
         )}
       </div>
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-        {counts.map((x, i) => {
-          const open = !closed.includes(x.child.id)
-          const mine = all.filter(d => d.childId === x.child.id)
+        {entries.map((x, i) => {
+          const open = !closed.includes(x.id)
           return (
-            <div key={x.child.id} className="border-t border-slate-200 first:border-t-0 dark:border-slate-800">
-              <button type="button" onClick={() => toggle(x.child.id)} aria-expanded={open} className={`flex w-full items-center gap-1 py-2 pe-3 ps-1 text-start hover:bg-slate-50 dark:hover:bg-slate-800/60 ${i % 2 ? stripe : ''}`}>
+            <div key={x.id} className="border-t border-slate-200 first:border-t-0 dark:border-slate-800">
+              <button type="button" onClick={() => toggle(x.id)} aria-expanded={open} className={`flex w-full items-center gap-1 py-2 pe-3 ps-1 text-start hover:bg-slate-50 dark:hover:bg-slate-800/60 ${i % 2 ? stripe : ''}`}>
                 <ChevronDownIcon className={`mx-1.5 size-4 shrink-0 text-slate-500 transition-transform ${open ? '' : 'ltr:-rotate-90 rtl:rotate-90'}`} />
                 <Num n={i + 1} />
-                <span className="min-w-0 flex-1">
-                  <span className="font-semibold">{x.child.name}</span>
-                  {x.cls && <span className={`ms-2 inline-block rounded-full px-2 py-px align-middle text-xs font-semibold ${classColor(classes, x.cls.id)?.fill ?? 'bg-slate-100 dark:bg-slate-800'}`}>{x.cls.name}</span>}
+                <span className="flex min-w-0 flex-1 items-center gap-2">
+                  {by === 'servants' && <ClassDot id={x.id} />}
+                  <span className="min-w-0">
+                    <span className="font-semibold">{x.name}</span>{' '}
+                    {x.cls && <span className={`ms-1 inline-block rounded-full px-2 py-px align-middle text-xs font-semibold ${classColor(classes, x.cls.id)?.fill ?? 'bg-slate-100 dark:bg-slate-800'}`}>{x.cls.name}</span>}
+                  </span>
                 </span>
                 <span dir="ltr" title={t('massCount')} className="grid min-w-8 shrink-0 place-items-center rounded-full bg-indigo-600 px-2 py-0.5 text-sm font-bold text-white">
                   {x.count}
@@ -127,12 +155,13 @@ function CountsTable({ rows }: { rows: Record<string, MassAssignment> }) {
               </button>
               {open && (
                 <ul className="space-y-1 border-t border-slate-100 py-2 pe-3 ps-14 text-sm dark:border-slate-800">
-                  {mine.map((d, j) => (
+                  {x.mine.map((d, j) => (
                     <li key={j} className="flex gap-2">
                       <span aria-hidden className="mt-2 size-1.5 shrink-0 rounded-full bg-indigo-400" />
                       <span className="min-w-0">
                         {/* a space between the parts, so the last letter of one never joins the first of the next */}
-                        <span className="font-semibold">{d.service}</span> {d.long && <LongTag />} {d.group && <span className="ms-1 text-xs text-slate-500">{d.group}</span>}
+                        <span className="font-semibold">{d.service}</span> {d.long && <LongTag />} {d.group && <span className="ms-1 text-xs text-slate-500">{d.group}</span>}{' '}
+                        {by === 'servants' && (d.childId ? <span className="ms-1 whitespace-nowrap text-indigo-700 dark:text-indigo-300">← {childName(d.childId)}</span> : <span className="ms-1 whitespace-nowrap text-amber-700 dark:text-amber-400">← {t('massNoChildYet')}</span>)}
                       </span>
                     </li>
                   ))}

@@ -850,6 +850,9 @@ const dict = {
   massNoServantsYet: { ar: "لسه مفيش فصول متختارة فى القداس ده", en: "No classes picked in this mass yet" },
   massAltarDuty: { ar: "يقف على المذبح", en: "Stands at the altar" },
   massNoChildYet: { ar: "لسه من غير ولد", en: "No child yet" },
+  massByServed: { ar: "المخدومين", en: "Children" },
+  massByServants: { ar: "الخدام", en: "Servants" },
+  massServantsServing: { ar: "عدد الخدام", en: "Servants serving" },
 } satisfies Record<string, Record<Lang, string>>;
 
 export type TKey = keyof typeof dict;
