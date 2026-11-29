@@ -787,7 +787,6 @@ const dict = {
   clear: { ar: "مسح", en: "Clear" },
   massAll: { ar: "الكل", en: "All" },
   massServices: { ar: "الخدمات", en: "Services" },
-  massServicesHelp: { ar: "اسحب من ⠿ عشان ترتّب العناوين والخدمات (بيتحفظ على طول). القلم للتعديل: الاسم، العنوان، سطر ولا سطرين، اللينك.", en: "Drag by ⠿ to reorder groups and services (saved at once). The pencil edits: name, group, one or two lines, link." },
   massAddService: { ar: "إضافة خدمة", en: "Add a service" },
   massAddGroup: { ar: "إضافة عنوان", en: "Add a group" },
   massServiceName: { ar: "اسم الخدمة", en: "Service name" },

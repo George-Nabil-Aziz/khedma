@@ -763,7 +763,6 @@ export function MassServicesPage() {
         {t('massTotalServices')}: <span dir="ltr">{groups.reduce((n, g) => n + g.items.length, 0)}</span> · {t('massTotalLines')}:{' '}
         <span dir="ltr">{groups.reduce((n, g) => n + g.items.reduce((m, it) => m + (it.double ? 2 : 1), 0), 0)}</span>
       </p>
-      <p className="text-sm text-slate-500">{t('massServicesHelp')}</p>
 
       <SortableList
         items={groups.map(g => ({ id: g.key }))}
