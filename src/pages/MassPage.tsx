@@ -17,6 +17,11 @@ import {
   updateService,
   deleteService,
   groupFill,
+  slotCount,
+  slotsOf,
+  slotText,
+  labelsFor,
+  MAX_SLOTS,
   GROUP_FILLS,
   type ServiceInput,
   type MassItem,
@@ -420,11 +425,7 @@ export function MassPage({ id }: { id: string }) {
   const slotLabel = (it: MassItem, slot: number) => (
     <>
       {it.label}
-      {it.double && (
-        <span className="ms-1 text-sm font-normal text-slate-500">
-          ({slot}){it.slotLabels?.[slot - 1] ? ` ${it.slotLabels[slot - 1]}` : ''}
-        </span>
-      )}
+      {slotCount(it) > 1 && <span className="ms-1 text-sm font-normal text-slate-500">{slotText(it, slot)}</span>}
     </>
   )
 
@@ -461,7 +462,7 @@ export function MassPage({ id }: { id: string }) {
                 </th>
               </tr>
               {g.items.flatMap(it =>
-                (it.double ? [1, 2] : [1]).map(slot => {
+                slotsOf(it).map(slot => {
                   const [servant, child] = pickers(it.key, slot)
                   return (
                     <tr key={keyOf(it.key, slot)}>
@@ -587,7 +588,7 @@ export function MassPage({ id }: { id: string }) {
           {groups.map(g => (
             <section key={g.key} className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
               <h3 style={groupBar(g).style} className="px-3 py-2 text-sm font-bold text-slate-900">{g.title}</h3>
-              {g.items.flatMap(it => (it.double ? [1, 2] : [1]).map(slot => line(it, slot)))}
+              {g.items.flatMap(it => slotsOf(it).map(slot => line(it, slot)))}
             </section>
           ))}
         </>
@@ -761,7 +762,7 @@ export function MassServicesPage() {
       {/* totals from the list as it is now: services, and lines to fill (a two-line service counts twice) */}
       <p className="rounded-xl bg-indigo-50 px-4 py-2.5 text-sm font-semibold text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300">
         {t('massTotalServices')}: <span dir="ltr">{groups.reduce((n, g) => n + g.items.length, 0)}</span> · {t('massTotalLines')}:{' '}
-        <span dir="ltr">{groups.reduce((n, g) => n + g.items.reduce((m, it) => m + (it.double ? 2 : 1), 0), 0)}</span>
+        <span dir="ltr">{groups.reduce((n, g) => n + g.items.reduce((m, it) => m + slotCount(it), 0), 0)}</span>
       </p>
 
       <SortableList
@@ -785,7 +786,7 @@ export function MassServicesPage() {
                   {/* how many services in the group, and (when a two-line one makes it more) how many lines */}
                   <span dir="ltr" title={t('massTotalServices')} className="shrink-0 rounded-full bg-white/80 px-2 py-0.5 text-xs font-bold text-slate-800 ring-1 ring-black/10">
                     {g.items.length}
-                    {g.items.some(it => it.double) && ` / ${g.items.reduce((m, it) => m + (it.double ? 2 : 1), 0)}`}
+                    {g.items.some(it => slotCount(it) > 1) && ` / ${g.items.reduce((m, it) => m + slotCount(it), 0)}`}
                   </span>
                   <button className={smallBtn} disabled={off} onClick={() => setEditing({ kind: 'group', key: g.key })} aria-label={`${t('edit')}: ${g.title}`}>
                     <PencilIcon className="size-4" />
@@ -803,7 +804,7 @@ export function MassServicesPage() {
                 renderItem={(x, ii, h, drag) => {
                   const it = g.items.find(i => i.key === x.id)!
                   return editing?.kind === 'service' && editing.key === it.key ? (
-                    <ServiceForm serviceKey={it.key} initial={{ name: it.label, groupKey: g.key, double: !!it.double, slotLabels: it.slotLabels ?? ['', ''], link: it.link ?? '' }} onDone={done} />
+                    <ServiceForm serviceKey={it.key} initial={{ name: it.label, groupKey: g.key, slots: slotCount(it), slotLabels: labelsFor(slotCount(it), it.slotLabels), link: it.link ?? '' }} onDone={done} />
                   ) : (
                     <div className={`flex items-start gap-1 border-t p-2 ${drag ? 'border-indigo-400 bg-white shadow-lg ring-2 ring-indigo-500/30 dark:bg-slate-900' : 'border-slate-100 dark:border-slate-800'}`}>
                       {gripBtn(h, it.label, "mt-0.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800")}
@@ -813,11 +814,7 @@ export function MassServicesPage() {
                       {/* plain text that wraps — no field here, so a long name never scrolls on its own */}
                       <div className="min-w-0 flex-1 py-1.5">
                         <p className="break-words font-semibold">{it.label}</p>
-                        {it.double && (
-                          <p className="break-words text-sm text-slate-500">
-                            {[1, 2].map(n => `(${n})${it.slotLabels?.[n - 1] ? ` ${it.slotLabels[n - 1]}` : ''}`).join(' · ')}
-                          </p>
-                        )}
+                        {slotCount(it) > 1 && <p className="break-words text-sm text-slate-500">{slotsOf(it).map(n => slotText(it, n)).join(' · ')}</p>}
                         {it.link && <LinkActions name={it.label} link={it.link} />}
                       </div>
                       <button className={iconBtn} disabled={off} onClick={() => setEditing({ kind: 'service', key: it.key })} aria-label={`${t('edit')}: ${it.label}`}>
@@ -832,7 +829,7 @@ export function MassServicesPage() {
               />
 
               {editing?.kind === 'newService' && editing.group === g.key ? (
-                <ServiceForm serviceKey={null} initial={{ name: '', groupKey: g.key, double: false, slotLabels: ['', ''], link: '' }} onDone={done} />
+                <ServiceForm serviceKey={null} initial={{ name: '', groupKey: g.key, slots: 1, slotLabels: [], link: '' }} onDone={done} />
               ) : (
                 <button
                   onClick={() => setEditing({ kind: 'newService', group: g.key })}
@@ -905,6 +902,8 @@ function ServiceForm({ serviceKey, initial, onDone }: { serviceKey: string | nul
   const [d, setD] = useState(initial)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  // fewer lines keeps the names of the first ones; more adds empty ones at the end
+  const setCount = (n: number) => setD({ ...d, slots: Math.min(MAX_SLOTS, Math.max(1, n)), slotLabels: labelsFor(Math.max(1, n), d.slotLabels) })
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -933,30 +932,41 @@ function ServiceForm({ serviceKey, initial, onDone }: { serviceKey: string | nul
           ))}
         </select>
       </label>
-      <label className="flex items-center gap-2 text-sm font-semibold">
-        <input type="checkbox" className="size-4" checked={d.double} onChange={e => setD({ ...d, double: e.target.checked })} disabled={busy} />
-        {t('massTwoLines')}
-      </label>
-      {d.double &&
-        [1, 2].map(n => (
-          <div key={n} className="flex items-center gap-1 ps-4">
-            <span dir="ltr" className="w-7 shrink-0 text-center text-sm text-slate-400">
-              ({n})
-            </span>
-            <input
-              className={input}
-              value={d.slotLabels[n - 1] ?? ''}
-              aria-label={t('massSlotLabel').replace('{n}', String(n))}
-              placeholder={t('massSlotLabel').replace('{n}', String(n))}
-              disabled={busy}
-              onChange={e => {
-                const labels = [d.slotLabels[0] ?? '', d.slotLabels[1] ?? '']
-                labels[n - 1] = e.target.value
-                setD({ ...d, slotLabels: labels })
-              }}
-            />
-          </div>
-        ))}
+      {/* how many lines inside the service (a servant and a child each): − / + , and a name for each when more than one */}
+      <div className="space-y-2">
+        <div className="flex items-center gap-2">
+          <span className="min-w-0 flex-1 text-sm font-semibold">{t('massLines')}</span>
+          <button type="button" onClick={() => setCount(d.slots - 1)} disabled={busy || d.slots <= 1} aria-label={t('massLessLines')} className={`${iconBtn} border border-slate-300 dark:border-slate-700`}>
+            <span className="text-lg font-bold leading-none">−</span>
+          </button>
+          <span dir="ltr" className="w-8 text-center text-lg font-bold tabular-nums">
+            {d.slots}
+          </span>
+          <button type="button" onClick={() => setCount(d.slots + 1)} disabled={busy || d.slots >= MAX_SLOTS} aria-label={t('massMoreLines')} className={`${iconBtn} border border-slate-300 dark:border-slate-700`}>
+            <PlusIcon className="size-4" />
+          </button>
+        </div>
+        {d.slots > 1 &&
+          labelsFor(d.slots, d.slotLabels).map((label, i) => (
+            <div key={i} className="flex items-center gap-1 ps-2">
+              <span dir="ltr" className="w-7 shrink-0 text-center text-sm text-slate-400">
+                ({i + 1})
+              </span>
+              <input
+                className={input}
+                value={label}
+                aria-label={t('massSlotLabel').replace('{n}', String(i + 1))}
+                placeholder={t('massSlotLabel').replace('{n}', String(i + 1))}
+                disabled={busy}
+                onChange={e => {
+                  const labels = labelsFor(d.slots, d.slotLabels)
+                  labels[i] = e.target.value
+                  setD({ ...d, slotLabels: labels })
+                }}
+              />
+            </div>
+          ))}
+      </div>
       <label className="flex flex-col gap-1.5">
         <span className="flex items-center gap-1.5 text-sm font-semibold">
           <LinkIcon className="size-4 text-slate-500" />

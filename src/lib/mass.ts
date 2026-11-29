@@ -12,13 +12,25 @@ import { supabase } from './supabase'
 export type MassItem = {
   key: string
   label: string
-  /** two lines (two servant + child pairs) */
-  double?: boolean
-  /** a name per line of a two-line service (empty = just the number) */
+  /** how many lines (a servant + child pair each); absent = 1 */
+  slots?: number
+  /** a name per line of a service with more than one (empty = just the number) */
   slotLabels?: string[]
   /** a link to the response (YouTube or anything), to open or send (041) */
   link?: string | null
 }
+
+/** The most lines one service can have (the database allows the same, 042). */
+export const MAX_SLOTS = 10
+/** How many lines a service has. */
+export const slotCount = (it: { slots?: number }) => Math.max(1, it.slots ?? 1)
+/** Its line numbers: [1], or [1, 2, 3] … */
+export const slotsOf = (it: { slots?: number }) => Array.from({ length: slotCount(it) }, (_, i) => i + 1)
+/** Exactly n labels (missing ones empty, extra ones dropped). */
+export const labelsFor = (n: number, labels?: string[] | null) => Array.from({ length: n }, (_, i) => labels?.[i] ?? '')
+/** "(1) الصليب" — a line's number, and its name when it has one. */
+export const slotText = (it: MassItem, slot: number) => `(${slot})${it.slotLabels?.[slot - 1]?.trim() ? ` ${it.slotLabels[slot - 1].trim()}` : ''}`
+
 export type MassGroup = {
   key: string
   title: string
@@ -53,10 +65,10 @@ export const MASS_GROUPS: MassGroup[] = [
     title: 'القراءات',
     items: [
       { key: 'bolos', label: 'قرأة البولس' },
-      { key: 'bolos_round', label: 'دورة البولس', double: true, slotLabels: ['الصليب', 'البشارة'] },
+      { key: 'bolos_round', label: 'دورة البولس', slots: 2, slotLabels: ['الصليب', 'البشارة'] },
       { key: 'catholicon', label: 'الكاثوليكون' },
       { key: 'abraksis', label: 'الابركسيس' },
-      { key: 'abraksis_round', label: 'دورة الابركسيس', double: true, slotLabels: ['الصليب', 'البشارة'] },
+      { key: 'abraksis_round', label: 'دورة الابركسيس', slots: 2, slotLabels: ['الصليب', 'البشارة'] },
       { key: 'gospel_prayer', label: 'اوشية الأنجيل' },
       { key: 'gospel', label: 'الأنجيل' },
       { key: 'ensofia', label: 'انصوفيا' },
@@ -292,7 +304,7 @@ function fromRows(gs: GroupRow[], ss: ServiceRow[]): MassGroup[] {
         .map((s): MassItem => ({
           key: s.key,
           label: s.name.trim(),
-          ...(s.slots === 2 ? { double: true, slotLabels: s.slot_labels ?? ['', ''] } : {}),
+          ...(s.slots > 1 ? { slots: s.slots, slotLabels: s.slot_labels ?? [] } : {}),
           link: s.link?.trim() || null,
         })),
     }))
@@ -313,7 +325,7 @@ export async function saveServiceOrder(groupKeys: string[], itemKeys: Record<str
     const g = current.find(x => x.key === gk)!
     return itemKeys[gk].map((key, i) => {
       const it = g.items.find(x => x.key === key)!
-      return { key, group_key: gk, name: it.label, slots: it.double ? 2 : 1, slot_labels: it.double ? (it.slotLabels ?? ['', '']) : null, position: i + 1 }
+      return { key, group_key: gk, name: it.label, slots: slotCount(it), slot_labels: slotCount(it) > 1 ? labelsFor(slotCount(it), it.slotLabels) : null, position: i + 1 }
     })
   })
   const g1 = await supabase.from('mass_service_groups').upsert(groupRows, { onConflict: 'key' })
@@ -349,7 +361,7 @@ export function updateGroup(key: string, title: string, color: string | null): P
 /** الخدمات: delete a group and its services (the database cascades). */
 export const deleteGroup = (key: string) => write(() => supabase.from('mass_service_groups').delete().eq('key', key))
 
-export type ServiceInput = { name: string; groupKey: string; double: boolean; slotLabels: string[]; link: string }
+export type ServiceInput = { name: string; groupKey: string; slots: number; slotLabels: string[]; link: string }
 
 /** "youtube.com/…" → "https://youtube.com/…"; empty → null. */
 export function normalizeLink(link: string): string | null {
@@ -362,8 +374,8 @@ const serviceRow = (key: string, d: ServiceInput, position: number) => ({
   key,
   group_key: d.groupKey,
   name: d.name.trim(),
-  slots: d.double ? 2 : 1,
-  slot_labels: d.double ? [d.slotLabels[0] ?? '', d.slotLabels[1] ?? ''].map(l => l.trim()) : null,
+  slots: d.slots,
+  slot_labels: d.slots > 1 ? labelsFor(d.slots, d.slotLabels).map(l => l.trim()) : null,
   position,
   // the link column exists only after 041: leave it out until then
   ...(state.linksReady ? { link: normalizeLink(d.link) } : {}),

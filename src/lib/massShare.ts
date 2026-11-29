@@ -1,7 +1,7 @@
 // القداس → what leaves the app besides Excel: a picture of the schedule and a WhatsApp text.
 import { download } from './exportFile'
-import { classColor, groupFill, type MassAssignment, type MassChild, type MassClass, type MassGroup, type MassItem } from './mass'
-
+import { classColor, groupFill, slotCount, slotsOf, slotText, type MassAssignment, type MassChild, type MassClass, type MassGroup, type MassItem } from './mass'
+export { slotsOf }
 /** One mass, ready to be drawn or written. */
 export type MassSheetData = {
   /** "04-12-2026" */
@@ -14,11 +14,9 @@ export type MassSheetData = {
   children: MassChild[]
 }
 
-/** The lines of a service: one, or two with their numbers and labels. */
-export const slotsOf = (it: MassItem) => (it.double ? [1, 2] : [1])
 
 /** "دورة البولس (1) الصليب", or the plain name. */
-export const serviceName = (it: MassItem, slot: number) => (it.double ? `${it.label} (${slot})${it.slotLabels?.[slot - 1] ? ` ${it.slotLabels[slot - 1]}` : ''}` : it.label)
+export const serviceName = (it: MassItem, slot: number) => (slotCount(it) > 1 ? `${it.label} ${slotText(it, slot)}` : it.label)
 
 function pick(d: MassSheetData, it: MassItem, slot: number) {
   const a = d.rows[`${it.key}#${slot}`]
