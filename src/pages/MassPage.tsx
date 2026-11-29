@@ -322,6 +322,8 @@ export function MassesPage() {
 const keyOf = (service: string, slot: number) => `${service}#${slot}`
 /** «مرد طويل»: a red dashed frame round its row (كروت) or its cell (جدول), and a small red tag by its name. */
 const longBox = 'm-1.5 rounded-lg border-2! border-dashed! border-red-500! bg-red-50/40 dark:bg-red-500/5'
+/** Every other service (all its lines alike) is a shade darker, to tell one from the next at a glance. */
+const stripe = 'bg-slate-100 dark:bg-slate-800/60'
 const longCell = 'border-2 border-dashed border-red-500 bg-red-50/40 dark:bg-red-500/5'
 function LongTag() {
   const { t } = useI18n()
@@ -441,11 +443,11 @@ export function MassPage({ id }: { id: string }) {
   )
 
   // كروت: a card per group, a row per line (on a phone the service is the row's title)
-  const line = (it: MassItem, slot: number) => {
+  const line = (it: MassItem, slot: number, odd: boolean) => {
     const service = it.key
     const [servant, child] = pickers(service, slot)
     return (
-      <div key={keyOf(service, slot)} className={`grid gap-2 border-t border-slate-100 p-3 first:border-t-0 dark:border-slate-800 sm:grid-cols-3 sm:items-center ${it.long ? longBox : ''}`}>
+      <div key={keyOf(service, slot)} className={`grid gap-2 border-t border-slate-100 p-3 first:border-t-0 dark:border-slate-800 sm:grid-cols-3 sm:items-center ${it.long ? longBox : odd ? stripe : ''}`}>
         {servant}
         {child}
         <span className="font-semibold max-sm:order-first">{slotLabel(it, slot)}</span>
@@ -472,11 +474,11 @@ export function MassPage({ id }: { id: string }) {
                   {g.title}
                 </th>
               </tr>
-              {g.items.flatMap(it =>
+              {g.items.flatMap((it, ii) =>
                 slotsOf(it).map(slot => {
                   const [servant, child] = pickers(it.key, slot)
                   return (
-                    <tr key={keyOf(it.key, slot)}>
+                    <tr key={keyOf(it.key, slot)} className={ii % 2 ? stripe : ''}>
                       <td className={`border border-slate-200 p-1.5 dark:border-slate-700 ${classColor(classes, rows[keyOf(it.key, slot)]?.class_id)?.fill ?? ''}`}>{servant}</td>
                       <td className="border border-slate-200 p-1.5 dark:border-slate-700">{child}</td>
                       <td className={`px-3 py-1.5 font-semibold ${it.long ? longCell : 'border border-slate-200 dark:border-slate-700'}`}>{slotLabel(it, slot)}</td>
@@ -599,7 +601,7 @@ export function MassPage({ id }: { id: string }) {
           {groups.map(g => (
             <section key={g.key} className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
               <h3 style={groupBar(g).style} className="px-3 py-2 text-sm font-bold text-slate-900">{g.title}</h3>
-              {g.items.flatMap(it => slotsOf(it).map(slot => line(it, slot)))}
+              {g.items.flatMap((it, ii) => slotsOf(it).map(slot => line(it, slot, ii % 2 === 1)))}
             </section>
           ))}
         </>
