@@ -977,7 +977,7 @@ function ServiceForm({ serviceKey, initial, onDone }: { serviceKey: string | nul
       {/* the response's words: Coptic in Arabic letters, two lines by default (Enter starts a new line) */}
       <label className="flex flex-col gap-1.5">
         <span className="text-sm font-semibold">{t('massResponse')}</span>
-        <textarea rows={2} className={`${input} resize-y leading-relaxed`} value={d.response} placeholder={t('phMassResponse')} onChange={e => setD({ ...d, response: e.target.value })} disabled={busy || !responsesReady} />
+        <textarea rows={2} className={`${input} resize-y leading-relaxed`} value={d.response} onChange={e => setD({ ...d, response: e.target.value })} disabled={busy || !responsesReady} />
         {!responsesReady && <span className="text-xs text-amber-700 dark:text-amber-300">{t('massResponseMissing')}</span>}
       </label>
       <label className="flex flex-col gap-1.5">
