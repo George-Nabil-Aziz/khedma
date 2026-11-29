@@ -939,7 +939,7 @@ function ServiceForm({ serviceKey, initial, onDone }: { serviceKey: string | nul
     <form onSubmit={submit} className="space-y-3 border-t border-slate-100 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/40">
       <label className="flex flex-col gap-1.5">
         <span className="text-sm font-semibold">{t('massServiceName')}</span>
-        <AutoTextarea required className={input} value={d.name} onChange={v => setD({ ...d, name: v })} disabled={busy} autoFocus />
+        <AutoTextarea required className={input} minRows={2} value={d.name} onChange={v => setD({ ...d, name: v })} disabled={busy} autoFocus />
       </label>
       {/* the response's words: Coptic in Arabic letters, two lines by default (Enter starts a new line) */}
       <label className="flex flex-col gap-1.5">
@@ -965,20 +965,26 @@ function ServiceForm({ serviceKey, initial, onDone }: { serviceKey: string | nul
           ))}
         </select>
       </label>
-      {/* how many lines inside the service (a servant and a child each): − / + , and a name for each when more than one */}
+      {/* «more than one»: ticked opens how many (from 2, with − / +) and a name for each; unticked = one */}
       <div className="space-y-2">
-        <div className="flex items-center gap-2">
-          <span className="min-w-0 flex-1 text-sm font-semibold">{t('massLines')}</span>
-          <button type="button" onClick={() => setCount(d.slots - 1)} disabled={busy || d.slots <= 1} aria-label={t('massLessLines')} className={`${iconBtn} border border-slate-300 dark:border-slate-700`}>
-            <span className="text-lg font-bold leading-none">−</span>
-          </button>
-          <span dir="ltr" className="w-8 text-center text-lg font-bold tabular-nums">
-            {d.slots}
-          </span>
-          <button type="button" onClick={() => setCount(d.slots + 1)} disabled={busy || d.slots >= MAX_SLOTS} aria-label={t('massMoreLines')} className={`${iconBtn} border border-slate-300 dark:border-slate-700`}>
-            <PlusIcon className="size-4" />
-          </button>
-        </div>
+        <label className="flex items-center gap-2 text-sm font-semibold">
+          <input type="checkbox" className="size-4" checked={d.slots > 1} onChange={e => setCount(e.target.checked ? 2 : 1)} disabled={busy} />
+          {t('massManyLines')}
+        </label>
+        {d.slots > 1 && (
+          <div className="flex items-center gap-2 ps-6">
+            <span className="min-w-0 flex-1 text-sm font-semibold">{t('massLines')}</span>
+            <button type="button" onClick={() => setCount(d.slots - 1)} disabled={busy || d.slots <= 2} aria-label={t('massLessLines')} className={`${iconBtn} border border-slate-300 dark:border-slate-700`}>
+              <span className="text-lg font-bold leading-none">−</span>
+            </button>
+            <span dir="ltr" className="w-8 text-center text-lg font-bold tabular-nums">
+              {d.slots}
+            </span>
+            <button type="button" onClick={() => setCount(d.slots + 1)} disabled={busy || d.slots >= MAX_SLOTS} aria-label={t('massMoreLines')} className={`${iconBtn} border border-slate-300 dark:border-slate-700`}>
+              <PlusIcon className="size-4" />
+            </button>
+          </div>
+        )}
         {d.slots > 1 &&
           labelsFor(d.slots, d.slotLabels).map((label, i) => (
             <div key={i} className="flex items-center gap-1 ps-2">
