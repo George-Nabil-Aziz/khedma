@@ -789,7 +789,7 @@ const dict = {
   massServices: { ar: "الخدمات", en: "Services" },
   massAddService: { ar: "إضافة خدمة", en: "Add a service" },
   massAddGroup: { ar: "إضافة عنوان", en: "Add a group" },
-  massServiceName: { ar: "اسم الخدمة", en: "Service name" },
+  massServiceName: { ar: "المرد", en: "Response" },
   massServiceGroup: { ar: "تحت عنوان", en: "In group" },
   massLines: { ar: "عدد السطور جوه الخدمة", en: "Lines in this service" },
   massLessLines: { ar: "سطر أقل", en: "One line less" },

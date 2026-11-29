@@ -929,6 +929,20 @@ function ServiceForm({ serviceKey, initial, onDone }: { serviceKey: string | nul
         <span className="text-sm font-semibold">{t('massServiceName')}</span>
         <input required className={input} value={d.name} onChange={e => setD({ ...d, name: e.target.value })} disabled={busy} autoFocus />
       </label>
+      {/* the response's words: Coptic in Arabic letters, two lines by default (Enter starts a new line) */}
+      <label className="flex flex-col gap-1.5">
+        <span className="text-sm font-semibold">{t('massResponse')}</span>
+        <textarea rows={2} className={`${input} resize-y leading-relaxed`} value={d.response} onChange={e => setD({ ...d, response: e.target.value })} disabled={busy || !responsesReady} />
+        {!responsesReady && <span className="text-xs text-amber-700 dark:text-amber-300">{t('massResponseMissing')}</span>}
+      </label>
+      <label className="flex flex-col gap-1.5">
+        <span className="flex items-center gap-1.5 text-sm font-semibold">
+          <LinkIcon className="size-4 text-slate-500" />
+          {t('massLink')}
+        </span>
+        <input type="text" inputMode="url" dir="ltr" autoComplete="off" className={input} value={d.link} placeholder={t('phMassLink')} onChange={e => setD({ ...d, link: e.target.value })} disabled={busy || !linksReady} />
+        {!linksReady && <span className="text-xs text-amber-700 dark:text-amber-300">{t('massLinkMissing')}</span>}
+      </label>
       <label className="flex flex-col gap-1.5">
         <span className="text-sm font-semibold">{t('massServiceGroup')}</span>
         <select className={input} value={d.groupKey} onChange={e => setD({ ...d, groupKey: e.target.value })} disabled={busy}>
@@ -974,20 +988,6 @@ function ServiceForm({ serviceKey, initial, onDone }: { serviceKey: string | nul
             </div>
           ))}
       </div>
-      {/* the response's words: Coptic in Arabic letters, two lines by default (Enter starts a new line) */}
-      <label className="flex flex-col gap-1.5">
-        <span className="text-sm font-semibold">{t('massResponse')}</span>
-        <textarea rows={2} className={`${input} resize-y leading-relaxed`} value={d.response} onChange={e => setD({ ...d, response: e.target.value })} disabled={busy || !responsesReady} />
-        {!responsesReady && <span className="text-xs text-amber-700 dark:text-amber-300">{t('massResponseMissing')}</span>}
-      </label>
-      <label className="flex flex-col gap-1.5">
-        <span className="flex items-center gap-1.5 text-sm font-semibold">
-          <LinkIcon className="size-4 text-slate-500" />
-          {t('massLink')}
-        </span>
-        <input type="text" inputMode="url" dir="ltr" autoComplete="off" className={input} value={d.link} placeholder={t('phMassLink')} onChange={e => setD({ ...d, link: e.target.value })} disabled={busy || !linksReady} />
-        {!linksReady && <span className="text-xs text-amber-700 dark:text-amber-300">{t('massLinkMissing')}</span>}
-      </label>
       {error && <p className={errorBox}>{error}</p>}
       <div className="flex gap-2">
         <button disabled={!online || busy || !d.name.trim()} className="rounded-lg bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-700 disabled:opacity-50">
