@@ -132,6 +132,7 @@ function CountsTable({ rows }: { rows: Record<string, MassAssignment> }) {
                       <span aria-hidden className="mt-2 size-1.5 shrink-0 rounded-full bg-indigo-400" />
                       <span className="min-w-0">
                         <span className="font-semibold">{d.service}</span>
+                        {d.long && <LongTag />}
                         {d.group && <span className="ms-2 text-xs text-slate-500">{d.group}</span>}
                       </span>
                     </li>

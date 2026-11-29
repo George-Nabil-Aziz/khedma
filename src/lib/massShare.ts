@@ -126,7 +126,7 @@ export async function massImage(d: MassSheetData, labels: { servant: string; ser
 // ---- who does what ----------------------------------------------------------------------------
 
 /** One line of the schedule with someone picked: the service, its group, and who. */
-export type Duty = { service: string; group: string; classId: string | null; childId: string | null }
+export type Duty = { service: string; group: string; classId: string | null; childId: string | null; long?: boolean }
 
 /**
  * Every line with a servant or a child picked, in the schedule's order, the altar last. A service
@@ -134,13 +134,13 @@ export type Duty = { service: string; group: string; classId: string | null; chi
  */
 export function duties(d: Pick<MassSheetData, 'groups' | 'rows' | 'children'>, altarDuty: string): Duty[] {
   const out: Duty[] = []
-  const add = (service: string, group: string, key: string) => {
+  const add = (service: string, group: string, key: string, long?: boolean) => {
     const a = d.rows[key]
     if (!a?.class_id && !a?.child_id) return
     const childClass = d.children.find(c => c.id === a.child_id)?.class_id ?? null
-    out.push({ service, group, classId: a.class_id ?? childClass, childId: a.child_id })
+    out.push({ service, group, classId: a.class_id ?? childClass, childId: a.child_id, long })
   }
-  for (const g of d.groups) for (const it of g.items) for (const slot of slotsOf(it)) add(serviceName(it, slot), g.title, `${it.key}#${slot}`)
+  for (const g of d.groups) for (const it of g.items) for (const slot of slotsOf(it)) add(serviceName(it, slot), g.title, `${it.key}#${slot}`, it.long)
   for (let slot = 1; slot <= altarLast(d.rows); slot++) add(altarDuty, '', `${ALTAR}#${slot}`)
   const seen = new Map<string, Set<string>>()
   for (const x of out) seen.set(x.service, (seen.get(x.service) ?? new Set()).add(x.group))
