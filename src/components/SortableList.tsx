@@ -52,7 +52,8 @@ export function SortableList<T extends { id: string }>({
 function Row<T extends { id: string }>({ item, index, renderItem }: { item: T; index: number; renderItem: (item: T, index: number, handle: DragHandle, dragging: boolean) => ReactNode }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: item.id })
   return (
-    <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className={isDragging ? 'relative z-10' : ''}>
+  // move only, never scale: rows of different heights (a tall group dragged past a short one) would be stretched
+    <li ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }} className={isDragging ? 'relative z-10' : ''}>
       {renderItem(item, index, { ...attributes, ...listeners }, isDragging)}
     </li>
   )
