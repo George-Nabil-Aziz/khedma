@@ -24,6 +24,14 @@ export type MassItem = {
   long?: boolean
 }
 
+/** الولاد اللى هتقف على المذبح: saved like a service under this key (a line per child), shown as a table of its own. */
+export const ALTAR = '__altar'
+/** The fill of its title row. */
+export const ALTAR_FILL = 'B6D7A8'
+/** The last altar line with someone picked (0 = none). */
+export const altarLast = (rows: Record<string, MassAssignment>) =>
+  Math.max(0, ...Object.values(rows).filter(a => a.service_key === ALTAR && (a.class_id || a.child_id)).map(a => a.slot))
+
 /** The most lines one service can have (the database allows the same, 042). */
 export const MAX_SLOTS = 10
 /** How many lines a service has. */

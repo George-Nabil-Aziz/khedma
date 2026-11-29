@@ -3,7 +3,7 @@
 import ExcelJS from 'exceljs'
 import { download } from './exportFile'
 import { classColor, groupFill } from './mass'
-import { serviceName, slotsOf, type MassSheetData } from './massShare'
+import { ALTAR_FILL, altarRows, serviceName, slotsOf, type MassSheetData } from './massShare'
 
 const FONT = 'Arial'
 const thin = { style: 'thin' as const, color: { argb: 'FF000000' } }
@@ -12,7 +12,7 @@ const solid = (hex: string): ExcelJS.Fill => ({ type: 'pattern', pattern: 'solid
 
 export type MassExport = MassSheetData & {
   /** Headings (the app's own words). */
-  labels: { servant: string; served: string; service: string }
+  labels: { servant: string; served: string; service: string; altar: string }
 }
 
 function style(cell: ExcelJS.Cell, opts: { bold?: boolean; fill?: string; color?: string; center?: boolean } = {}) {
@@ -48,6 +48,25 @@ export async function exportMass(d: MassExport) {
         style(r.getCell(2))
         style(r.getCell(3))
       }
+    }
+  }
+
+  // الولاد اللى هتقف على المذبح: a table of its own below, after an empty row — الخادم and المخدوم only
+  const altar = altarRows(d)
+  if (altar.length) {
+    ws.addRow([])
+    const title = ws.addRow([d.labels.altar])
+    title.height = 26
+    ws.mergeCells(title.number, 1, title.number, 2)
+    for (let col = 1; col <= 2; col++) style(title.getCell(col), { bold: true, fill: ALTAR_FILL, center: true })
+    const h = ws.addRow([d.labels.servant, d.labels.served])
+    h.height = 26
+    h.eachCell(c => style(c, { bold: true, fill: '000000', color: 'FFFFFFFF', center: true }))
+    for (const { cls, child } of altar) {
+      const r = ws.addRow([cls?.name ?? '', child?.name ?? ''])
+      r.height = 26
+      style(r.getCell(1), { fill: classColor(d.classes, cls?.id)?.hex })
+      style(r.getCell(2))
     }
   }
 
