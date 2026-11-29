@@ -852,7 +852,7 @@ export function MassServicesPage() {
                   return editing?.kind === 'service' && editing.key === it.key ? (
                     <ServiceForm serviceKey={it.key} initial={{ name: it.label, groupKey: g.key, slots: slotCount(it), slotLabels: labelsFor(slotCount(it), it.slotLabels), link: it.link ?? '', response: it.response ?? '', long: !!it.long }} onDone={done} />
                   ) : (
-                    <div className={`flex items-start gap-1 border-t p-2 ${drag ? 'border-indigo-400 bg-white shadow-lg ring-2 ring-indigo-500/30 dark:bg-slate-900' : 'border-slate-100 dark:border-slate-800'}`}>
+                    <div className={`flex items-start gap-1 border-t p-2 ${drag ? 'border-indigo-400 bg-white shadow-lg ring-2 ring-indigo-500/30 dark:bg-slate-900' : `border-slate-100 dark:border-slate-800 ${ii % 2 ? stripe : ''}`}`}>
                       {gripBtn(h, it.label, "mt-0.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800")}
                       <span className="pt-1.5">
                         <Num n={ii + 1} />
