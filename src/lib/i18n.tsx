@@ -791,7 +791,7 @@ const dict = {
   massAddGroup: { ar: "إضافة عنوان", en: "Add a group" },
   massServiceName: { ar: "اسم الخدمة", en: "Service name" },
   massServiceGroup: { ar: "تحت عنوان", en: "In group" },
-  massLines: { ar: "عدد السطور جوه الخدمة (خادم وولد لكل سطر)", en: "Lines in this service (a servant and a child each)" },
+  massLines: { ar: "عدد السطور جوه الخدمة", en: "Lines in this service" },
   massLessLines: { ar: "سطر أقل", en: "One line less" },
   massMoreLines: { ar: "سطر زيادة", en: "One more line" },
   massGroupTitle: { ar: "العنوان", en: "Group title" },
