@@ -146,3 +146,15 @@ export const ImageIcon = ({ className = 'size-5' }: P) => (
 export const SheetIcon = ({ className = 'size-5' }: P) => (
   <svg {...base} className={className}><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M3 9h18M3 15h18M9 3v18" /></svg>
 )
+export const TableIcon = ({ className = 'size-5' }: P) => (
+  <svg {...base} className={className}><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M3 9h18M3 15h18M12 9v12" /></svg>
+)
+export const CardsIcon = ({ className = 'size-5' }: P) => (
+  <svg {...base} className={className}><rect x="3" y="3" width="18" height="7" rx="1.5" /><rect x="3" y="14" width="18" height="7" rx="1.5" /></svg>
+)
+export const HashIcon = ({ className = 'size-5' }: P) => (
+  <svg {...base} className={className}><path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18" /></svg>
+)
+export const LinkIcon = ({ className = 'size-4' }: P) => (
+  <svg {...base} className={className}><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></svg>
+)

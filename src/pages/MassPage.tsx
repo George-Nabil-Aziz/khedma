@@ -37,10 +37,10 @@ import { openPicker } from '../lib/picker'
 import { load, save } from '../lib/storage'
 import { telLink, whatsappLink } from '../lib/phones'
 import { Loading } from '../components/Loading'
-import { SortableList } from '../components/SortableList'
+import { SortableList, type DragHandle } from '../components/SortableList'
 import { toast } from '../components/Toast'
 import { confirmDialog } from '../components/ConfirmDialog'
-import { ArrowBackIcon, ChurchIcon, CloudOffIcon, PencilIcon, PhoneIcon, ChevronDownIcon, CopyIcon, GripIcon, ImageIcon, SheetIcon, PlusIcon, TrashIcon, WhatsAppIcon, XIcon } from '../components/Icons'
+import { ArrowBackIcon, CardsIcon, ChurchIcon, CloudOffIcon, HashIcon, LinkIcon, PencilIcon, PhoneIcon, ChevronDownIcon, CopyIcon, GripIcon, ImageIcon, SheetIcon, ShareIcon, PlusIcon, TableIcon, TrashIcon, WhatsAppIcon, XIcon } from '../components/Icons'
 
 const input =
   'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800'
@@ -522,7 +522,7 @@ export function MassPage({ id }: { id: string }) {
   }
 
   const toggle = (on: boolean) =>
-    `min-w-0 truncate rounded-md px-3 py-1.5 text-center text-sm font-semibold sm:py-1 ${on ? 'bg-white text-indigo-700 shadow-sm dark:bg-slate-700 dark:text-indigo-300' : 'text-slate-600 dark:text-slate-300'}`
+    `min-w-0 rounded-md px-4 py-1.5 ${on ? 'bg-white text-indigo-700 shadow-sm dark:bg-slate-700 dark:text-indigo-300' : 'text-slate-600 dark:text-slate-300'}`
 
   return (
     <div className="mx-auto max-w-5xl space-y-5 pb-16">
@@ -539,16 +539,19 @@ export function MassPage({ id }: { id: string }) {
           <ChurchIcon className="size-6 shrink-0 text-indigo-600 dark:text-indigo-300" />
           <MassDay iso={mass.mass_date} />
         </h2>
+        {/* icons only (the name shows on hover and is read out): table, cards, counts */}
         <div role="group" aria-label={t('massView')} className="grid grid-cols-3 rounded-lg bg-slate-100 p-0.5 sm:flex dark:bg-slate-800">
-          <button className={toggle(view === 'table')} aria-pressed={view === 'table'} onClick={() => setView('table')}>
-            {t('massViewTable')}
-          </button>
-          <button className={toggle(view === 'cards')} aria-pressed={view === 'cards'} onClick={() => setView('cards')}>
-            {t('massViewCards')}
-          </button>
-          <button className={toggle(view === 'counts')} aria-pressed={view === 'counts'} onClick={() => setView('counts')}>
-            {t('massViewCounts')}
-          </button>
+          {(
+            [
+              ['table', t('massViewTable'), TableIcon],
+              ['cards', t('massViewCards'), CardsIcon],
+              ['counts', t('massViewCounts'), HashIcon],
+            ] as const
+          ).map(([v, label, Icon]) => (
+            <button key={v} className={toggle(view === v)} aria-pressed={view === v} onClick={() => setView(v)} title={label} aria-label={label}>
+              <Icon className="mx-auto size-5" />
+            </button>
+          ))}
         </div>
       </div>
 
@@ -703,12 +706,11 @@ function groupBar(g: { key: string; color?: string | null }) {
 
 type Editing = { kind: 'service'; key: string } | { kind: 'newService'; group: string } | { kind: 'group'; key: string } | { kind: 'newGroup' } | null
 
-/** الخدمات: add, change (name, one or two lines, group), delete and reorder the services and their groups. */
+/** الخدمات: add, change (name, one or two lines, group, link), delete and drag to reorder — all in one place. */
 export function MassServicesPage() {
   const { t } = useI18n()
   const { online } = useStore()
   const { groups, servicesReady, loaded, error } = useMass()
-  const [reordering, setReordering] = useState(false)
   const [editing, setEditing] = useState<Editing>(null)
 
   useEffect(() => {
@@ -733,7 +735,21 @@ export function MassServicesPage() {
     toast(err ?? t('massSaved'))
   }
 
+  // a drop saves the new order at once (shown straight away; a failure puts the saved order back)
+  const itemKeys = () => Object.fromEntries(groups.map(g => [g.key, g.items.map(i => i.key)]))
+  async function reorder(groupKeys: string[], items: Record<string, string[]>) {
+    const err = await saveServiceOrder(groupKeys, items)
+    if (err) toast(err)
+  }
+
   const smallBtn = 'grid size-8 shrink-0 place-items-center rounded-lg hover:bg-black/10 disabled:opacity-40'
+  const grip = 'grid size-8 shrink-0 cursor-grab touch-manipulation select-none place-items-center rounded-lg [-webkit-touch-callout:none] disabled:cursor-default disabled:opacity-40'
+  /** The drag handle: spreads the sortable's handle only while saving is possible. */
+  const gripBtn = (handle: DragHandle, label: string, className: string) => (
+    <button type="button" {...(off ? {} : handle)} disabled={off} aria-label={`${t('dragToReorder')}: ${label}`} title={t('dragToReorder')} className={`${grip} ${className}`}>
+      <GripIcon className="size-4" />
+    </button>
+  )
 
   return (
     <div className="mx-auto max-w-3xl space-y-5 pb-16">
@@ -742,53 +758,56 @@ export function MassServicesPage() {
       {error && <p className={errorBox}>{error}</p>}
       {!servicesReady && !error && online && <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">{t('massServicesMissing')}</p>}
 
-      {reordering ? (
-        <ServicesReorder onClose={() => setReordering(false)} />
-      ) : (
-        <>
-          {/* totals from the list as it is now: services, and lines to fill (a two-line service counts twice) */}
-          <p className="rounded-xl bg-indigo-50 px-4 py-2.5 text-sm font-semibold text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300">
-            {t('massTotalServices')}: <span dir="ltr">{groups.reduce((n, g) => n + g.items.length, 0)}</span> · {t('massTotalLines')}:{' '}
-            <span dir="ltr">{groups.reduce((n, g) => n + g.items.reduce((m, it) => m + (it.double ? 2 : 1), 0), 0)}</span>
-          </p>
-          <div className="flex items-center gap-2">
-            <p className="min-w-0 flex-1 text-sm text-slate-500">{t('massServicesHelp')}</p>
-            <button onClick={() => setReordering(true)} disabled={off} className="shrink-0 rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-semibold text-slate-600 hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">
-              {t('massReorder')}
-            </button>
-          </div>
+      {/* totals from the list as it is now: services, and lines to fill (a two-line service counts twice) */}
+      <p className="rounded-xl bg-indigo-50 px-4 py-2.5 text-sm font-semibold text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300">
+        {t('massTotalServices')}: <span dir="ltr">{groups.reduce((n, g) => n + g.items.length, 0)}</span> · {t('massTotalLines')}:{' '}
+        <span dir="ltr">{groups.reduce((n, g) => n + g.items.reduce((m, it) => m + (it.double ? 2 : 1), 0), 0)}</span>
+      </p>
+      <p className="text-sm text-slate-500">{t('massServicesHelp')}</p>
 
-          {groups.map((g, gi) => {
-            const bar = groupBar(g)
-            return (
-              <section key={g.key} className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-                {editing?.kind === 'group' && editing.key === g.key ? (
-                  <GroupForm groupKey={g.key} initialTitle={g.title} initialColor={groupFill(g).hex} onDone={done} />
-                ) : (
-                  <div style={bar.style} className={`${bar.className} flex items-center gap-1 p-2`}>
-                    <span dir="ltr" className="w-7 shrink-0 text-center text-sm tabular-nums text-slate-700">
-                      {gi + 1}
-                    </span>
-                    <h3 className="min-w-0 flex-1 break-words font-bold">{g.title}</h3>
-                    {/* how many services in the group, and (when a two-line one makes it more) how many lines */}
-                    <span dir="ltr" title={t('massTotalServices')} className="shrink-0 rounded-full bg-white/80 px-2 py-0.5 text-xs font-bold text-slate-800 ring-1 ring-black/10">
-                      {g.items.length}
-                      {g.items.some(it => it.double) && ` / ${g.items.reduce((m, it) => m + (it.double ? 2 : 1), 0)}`}
-                    </span>
-                    <button className={smallBtn} disabled={off} onClick={() => setEditing({ kind: 'group', key: g.key })} aria-label={`${t('edit')}: ${g.title}`}>
-                      <PencilIcon className="size-4" />
-                    </button>
-                    <button className={smallBtn} disabled={off} onClick={() => removeGroup(g.key, g.title, g.items.length)} aria-label={`${t('massDeleteGroup')}: ${g.title}`}>
-                      <TrashIcon className="size-4" />
-                    </button>
-                  </div>
-                )}
+      <SortableList
+        items={groups.map(g => ({ id: g.key }))}
+        onChange={o => reorder(o.map(x => x.id), itemKeys())}
+        className="space-y-5"
+        renderItem={(o, gi, handle, dragging) => {
+          const g = groups.find(x => x.key === o.id)!
+          const bar = groupBar(g)
+          return (
+            <section className={`overflow-hidden rounded-xl border bg-white dark:bg-slate-900 ${dragging ? 'border-indigo-400 shadow-lg ring-2 ring-indigo-500/30' : 'border-slate-200 dark:border-slate-800'}`}>
+              {editing?.kind === 'group' && editing.key === g.key ? (
+                <GroupForm groupKey={g.key} initialTitle={g.title} initialColor={groupFill(g).hex} onDone={done} />
+              ) : (
+                <div style={bar.style} className={`${bar.className} flex items-center gap-1 p-2`}>
+                  {gripBtn(handle, g.title, "text-slate-600 hover:bg-black/10")}
+                  <span dir="ltr" className="w-6 shrink-0 text-center text-sm tabular-nums text-slate-700">
+                    {gi + 1}
+                  </span>
+                  <h3 className="min-w-0 flex-1 break-words font-bold">{g.title}</h3>
+                  {/* how many services in the group, and (when a two-line one makes it more) how many lines */}
+                  <span dir="ltr" title={t('massTotalServices')} className="shrink-0 rounded-full bg-white/80 px-2 py-0.5 text-xs font-bold text-slate-800 ring-1 ring-black/10">
+                    {g.items.length}
+                    {g.items.some(it => it.double) && ` / ${g.items.reduce((m, it) => m + (it.double ? 2 : 1), 0)}`}
+                  </span>
+                  <button className={smallBtn} disabled={off} onClick={() => setEditing({ kind: 'group', key: g.key })} aria-label={`${t('edit')}: ${g.title}`}>
+                    <PencilIcon className="size-4" />
+                  </button>
+                  <button className={smallBtn} disabled={off} onClick={() => removeGroup(g.key, g.title, g.items.length)} aria-label={`${t('massDeleteGroup')}: ${g.title}`}>
+                    <TrashIcon className="size-4" />
+                  </button>
+                </div>
+              )}
 
-                {g.items.map((it, ii) =>
-                  editing?.kind === 'service' && editing.key === it.key ? (
-                    <ServiceForm key={it.key} serviceKey={it.key} initial={{ name: it.label, groupKey: g.key, double: !!it.double, slotLabels: it.slotLabels ?? ['', ''] }} onDone={done} />
+              <SortableList
+                items={g.items.map(i => ({ id: i.key }))}
+                onChange={v => reorder(groups.map(x => x.key), { ...itemKeys(), [g.key]: v.map(x => x.id) })}
+                className=""
+                renderItem={(x, ii, h, drag) => {
+                  const it = g.items.find(i => i.key === x.id)!
+                  return editing?.kind === 'service' && editing.key === it.key ? (
+                    <ServiceForm serviceKey={it.key} initial={{ name: it.label, groupKey: g.key, double: !!it.double, slotLabels: it.slotLabels ?? ['', ''], link: it.link ?? '' }} onDone={done} />
                   ) : (
-                    <div key={it.key} className="flex items-start gap-1 border-t border-slate-100 p-2 dark:border-slate-800">
+                    <div className={`flex items-start gap-1 border-t p-2 ${drag ? 'border-indigo-400 bg-white shadow-lg ring-2 ring-indigo-500/30 dark:bg-slate-900' : 'border-slate-100 dark:border-slate-800'}`}>
+                      {gripBtn(h, it.label, "mt-0.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800")}
                       <span className="pt-1.5">
                         <Num n={ii + 1} />
                       </span>
@@ -800,6 +819,7 @@ export function MassServicesPage() {
                             {[1, 2].map(n => `(${n})${it.slotLabels?.[n - 1] ? ` ${it.slotLabels[n - 1]}` : ''}`).join(' · ')}
                           </p>
                         )}
+                        {it.link && <LinkActions name={it.label} link={it.link} />}
                       </div>
                       <button className={iconBtn} disabled={off} onClick={() => setEditing({ kind: 'service', key: it.key })} aria-label={`${t('edit')}: ${it.label}`}>
                         <PencilIcon className="size-4 text-slate-500" />
@@ -808,50 +828,81 @@ export function MassServicesPage() {
                         <TrashIcon className="size-4 text-red-500" />
                       </button>
                     </div>
-                  ),
-                )}
+                  )
+                }}
+              />
 
-                {editing?.kind === 'newService' && editing.group === g.key ? (
-                  <ServiceForm serviceKey={null} initial={{ name: '', groupKey: g.key, double: false, slotLabels: ['', ''] }} onDone={done} />
-                ) : (
-                  <button
-                    onClick={() => setEditing({ kind: 'newService', group: g.key })}
-                    disabled={off}
-                    className="flex w-full items-center justify-center gap-1.5 border-t border-dashed border-slate-200 p-2 text-sm font-semibold text-indigo-600 hover:bg-indigo-50 disabled:opacity-50 dark:border-slate-800 dark:text-indigo-300 dark:hover:bg-indigo-500/10"
-                  >
-                    <PlusIcon className="size-4" />
-                    {t('massAddService')}
-                  </button>
-                )}
-              </section>
-            )
-          })}
-
-          {editing?.kind === 'newGroup' ? (
-            <section className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-              <GroupForm groupKey={null} initialTitle="" initialColor={GROUP_FILLS[0].hex} onDone={done} />
+              {editing?.kind === 'newService' && editing.group === g.key ? (
+                <ServiceForm serviceKey={null} initial={{ name: '', groupKey: g.key, double: false, slotLabels: ['', ''], link: '' }} onDone={done} />
+              ) : (
+                <button
+                  onClick={() => setEditing({ kind: 'newService', group: g.key })}
+                  disabled={off}
+                  className="flex w-full items-center justify-center gap-1.5 border-t border-dashed border-slate-200 p-2 text-sm font-semibold text-indigo-600 hover:bg-indigo-50 disabled:opacity-50 dark:border-slate-800 dark:text-indigo-300 dark:hover:bg-indigo-500/10"
+                >
+                  <PlusIcon className="size-4" />
+                  {t('massAddService')}
+                </button>
+              )}
             </section>
-          ) : (
-            <button
-              onClick={() => setEditing({ kind: 'newGroup' })}
-              disabled={off}
-              className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 p-3 font-semibold text-slate-600 hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-            >
-              <PlusIcon className="size-5" />
-              {t('massAddGroup')}
-            </button>
-          )}
-        </>
+          )
+        }}
+      />
+
+      {editing?.kind === 'newGroup' ? (
+        <section className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+          <GroupForm groupKey={null} initialTitle="" initialColor={GROUP_FILLS[0].hex} onDone={done} />
+        </section>
+      ) : (
+        <button
+          onClick={() => setEditing({ kind: 'newGroup' })}
+          disabled={off}
+          className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 p-3 font-semibold text-slate-600 hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+        >
+          <PlusIcon className="size-5" />
+          {t('massAddGroup')}
+        </button>
       )}
     </div>
   )
 }
 
-/** Add or change a service: its name, its group, one line or two (with a name for each line). */
+/** A service's link: open it, or send it (the share sheet on a phone, else copied). */
+function LinkActions({ name, link }: { name: string; link: string }) {
+  const { t } = useI18n()
+  async function send() {
+    try {
+      if (navigator.share) return await navigator.share({ title: name, text: name, url: link })
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') return
+    }
+    try {
+      await navigator.clipboard.writeText(`${name}\n${link}`)
+      toast(t('massLinkCopied'))
+    } catch {
+      toast(t('massCopyFailed'))
+    }
+  }
+  const chip = 'inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold'
+  return (
+    <div className="mt-1.5 flex flex-wrap gap-1.5">
+      <a href={link} target="_blank" rel="noreferrer" className={`${chip} bg-red-50 text-red-700 hover:bg-red-100 dark:bg-red-500/10 dark:text-red-300 dark:hover:bg-red-500/20`}>
+        <LinkIcon className="size-3.5" />
+        {t('massOpenLink')}
+      </a>
+      <button type="button" onClick={send} className={`${chip} bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-500/10 dark:text-emerald-300 dark:hover:bg-emerald-500/20`}>
+        <ShareIcon className="size-3.5" />
+        {t('massShareLink')}
+      </button>
+    </div>
+  )
+}
+
+/** Add or change a service: its name, its group, one line or two (with a name for each line), its link. */
 function ServiceForm({ serviceKey, initial, onDone }: { serviceKey: string | null; initial: ServiceInput; onDone: () => void }) {
   const { t } = useI18n()
   const { online } = useStore()
-  const { groups } = useMass()
+  const { groups, linksReady } = useMass()
   const [d, setD] = useState(initial)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -907,6 +958,14 @@ function ServiceForm({ serviceKey, initial, onDone }: { serviceKey: string | nul
             />
           </div>
         ))}
+      <label className="flex flex-col gap-1.5">
+        <span className="flex items-center gap-1.5 text-sm font-semibold">
+          <LinkIcon className="size-4 text-slate-500" />
+          {t('massLink')}
+        </span>
+        <input type="text" inputMode="url" dir="ltr" autoComplete="off" className={input} value={d.link} placeholder={t('phMassLink')} onChange={e => setD({ ...d, link: e.target.value })} disabled={busy || !linksReady} />
+        {!linksReady && <span className="text-xs text-amber-700 dark:text-amber-300">{t('massLinkMissing')}</span>}
+      </label>
       {error && <p className={errorBox}>{error}</p>}
       <div className="flex gap-2">
         <button disabled={!online || busy || !d.name.trim()} className="rounded-lg bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-700 disabled:opacity-50">
@@ -973,78 +1032,6 @@ function GroupForm({ groupKey, initialTitle, initialColor, onDone }: { groupKey:
         </button>
       </div>
     </form>
-  )
-}
-
-/** Drag the groups, and the services inside a group; «حفظ» saves the order, «إلغاء» drops it. */
-function ServicesReorder({ onClose }: { onClose: () => void }) {
-  const { t } = useI18n()
-  const { groups } = useMass()
-  const [order, setOrder] = useState(() => groups.map(g => ({ id: g.key })))
-  const [items, setItems] = useState(() => Object.fromEntries(groups.map(g => [g.key, g.items.map(i => ({ id: i.key }))])))
-  const [busy, setBusy] = useState(false)
-
-  const same = (a: { id: string }[], b: string[]) => a.every((x, i) => x.id === b[i])
-  const changed = !same(order, groups.map(g => g.key)) || groups.some(g => !same(items[g.key], g.items.map(i => i.key)))
-
-  async function save() {
-    if (!changed) return onClose()
-    setBusy(true)
-    const err = await saveServiceOrder(order.map(o => o.id), Object.fromEntries(Object.entries(items).map(([k, v]) => [k, v.map(i => i.id)])))
-    setBusy(false)
-    if (err) return toast(err)
-    toast(t('massSaved'))
-    onClose()
-  }
-
-  const grip = 'touch-manipulation select-none [-webkit-touch-callout:none]'
-
-  return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-end gap-3 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 dark:border-indigo-500/30 dark:bg-indigo-500/10">
-        <button onClick={onClose} disabled={busy} className="rounded-lg border border-slate-300 bg-white px-4 py-1.5 text-sm font-semibold text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800">
-          {t('cancel')}
-        </button>
-        <button onClick={save} disabled={busy} className="rounded-lg bg-indigo-600 px-4 py-1.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50">
-          {t('save')}
-        </button>
-      </div>
-
-      <SortableList
-        items={order}
-        onChange={setOrder}
-        className="space-y-3"
-        renderItem={(o, gi, handle, dragging) => {
-          const g = groups.find(x => x.key === o.id)!
-          return (
-            <section className={`overflow-hidden rounded-xl border bg-white dark:bg-slate-900 ${dragging ? 'border-indigo-400 shadow-lg ring-2 ring-indigo-500/30' : 'border-slate-200 dark:border-slate-800'}`}>
-              {/* the group is dragged by its title bar; its services by their own rows */}
-              <div {...handle} aria-label={`${t('dragToReorder')}: ${g.title}`} style={groupBar(g).style} className={`${grip} flex cursor-grab items-center gap-3 px-3 py-2.5 text-slate-900`}>
-                <GripIcon className="size-4 shrink-0 text-slate-400" />
-                <span className="w-6 shrink-0 text-center text-sm text-slate-400">{gi + 1}</span>
-                <span className="min-w-0 flex-1 truncate font-bold">{g.title}</span>
-              </div>
-              <div className="p-2">
-                <SortableList
-                  items={items[g.key]}
-                  onChange={v => setItems(prev => ({ ...prev, [g.key]: v }))}
-                  renderItem={(it, ii, h, drag) => {
-                    const item = g.items.find(x => x.key === it.id)!
-                    return (
-                      <div {...h} aria-label={`${t('dragToReorder')}: ${item.label}`} className={`${grip} flex cursor-grab items-center gap-3 rounded-lg border bg-white px-3 py-2 dark:bg-slate-900 ${drag ? 'border-indigo-400 shadow-lg ring-2 ring-indigo-500/30' : 'border-slate-200 dark:border-slate-800'}`}>
-                        <GripIcon className="size-4 shrink-0 text-slate-400" />
-                        <span className="w-6 shrink-0 text-center text-sm text-slate-400">{ii + 1}</span>
-                        <span className="min-w-0 flex-1 truncate font-semibold">{item.label}</span>
-                      </div>
-                    )
-                  }}
-                />
-              </div>
-            </section>
-          )
-        }}
-      />
-    </div>
   )
 }
 

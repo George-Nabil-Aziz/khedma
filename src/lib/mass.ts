@@ -16,6 +16,8 @@ export type MassItem = {
   double?: boolean
   /** a name per line of a two-line service (empty = just the number) */
   slotLabels?: string[]
+  /** a link to the response (YouTube or anything), to open or send (041) */
+  link?: string | null
 }
 export type MassGroup = {
   key: string
@@ -207,9 +209,11 @@ type State = {
   servicesReady: boolean
   /** false until 038 is run: the colour is then the palette by position and cannot be changed */
   colorsReady: boolean
+  /** false until 041 is run: no link column on the services yet */
+  linksReady: boolean
 }
 
-const EMPTY: State = { masses: [], classes: [], children: [], loaded: false, error: null, groups: MASS_GROUPS, servicesReady: false, colorsReady: false }
+const EMPTY: State = { masses: [], classes: [], children: [], loaded: false, error: null, groups: MASS_GROUPS, servicesReady: false, colorsReady: false, linksReady: false }
 
 let state: State = EMPTY
 const listeners = new Set<() => void>()
@@ -248,13 +252,16 @@ export async function loadMass() {
   const error = masses.error ?? classRows.error ?? children.error
   if (error) return set({ loaded: true, error: error.message })
   // the 037 list: missing tables or any failure → the built-in list, silently
-  const sv = await supabase.from('mass_services').select('key,group_key,name,slots,slot_labels,position')
+  let sv = await supabase.from('mass_services').select('key,group_key,name,slots,slot_labels,position,link')
+  const linksReady = !sv.error
+  if (sv.error) sv = (await supabase.from('mass_services').select('key,group_key,name,slots,slot_labels,position')) as typeof sv // 041 not run yet
   let g = await supabase.from('mass_service_groups').select('key,title,position,color')
   if (g.error) g = (await supabase.from('mass_service_groups').select('key,title,position')) as typeof g // 040 not run yet
   const ready = !g.error && !sv.error
   set({
     groups: ready ? fromRows(g.data as GroupRow[], sv.data as ServiceRow[]) : MASS_GROUPS,
     servicesReady: ready,
+    linksReady: ready && linksReady,
     loaded: true,
     error: null,
     masses: masses.data as Mass[],
@@ -265,7 +272,7 @@ export async function loadMass() {
 }
 
 type GroupRow = { key: string; title: string; position: number; color?: string | null }
-type ServiceRow = { key: string; group_key: string; name: string; slots: number; slot_labels: string[] | null; position: number }
+type ServiceRow = { key: string; group_key: string; name: string; slots: number; slot_labels: string[] | null; position: number; link?: string | null }
 
 /**
  * The schedule from the 037 tables — they hold the whole list (groups and services are added, moved and
@@ -282,13 +289,25 @@ function fromRows(gs: GroupRow[], ss: ServiceRow[]): MassGroup[] {
       items: ss
         .filter(s => s.group_key === g.key)
         .sort((a, b) => a.position - b.position)
-        .map((s): MassItem => (s.slots === 2 ? { key: s.key, label: s.name.trim(), double: true, slotLabels: s.slot_labels ?? ['', ''] } : { key: s.key, label: s.name.trim() })),
+        .map((s): MassItem => ({
+          key: s.key,
+          label: s.name.trim(),
+          ...(s.slots === 2 ? { double: true, slotLabels: s.slot_labels ?? ['', ''] } : {}),
+          link: s.link?.trim() || null,
+        })),
     }))
 }
 
 /** الخدمات: save a new order — the groups, and the services inside each (they stay in their group). */
 export async function saveServiceOrder(groupKeys: string[], itemKeys: Record<string, string[]>): Promise<string | null> {
   const current = state.groups
+  // shown in the new order at once (a drop must not jump back while it saves); a failure reloads the saved one
+  set({
+    groups: groupKeys.map(gk => {
+      const g = current.find(x => x.key === gk)!
+      return { ...g, items: itemKeys[gk].map(k => g.items.find(i => i.key === k)!) }
+    }),
+  })
   const groupRows = groupKeys.map((key, i) => ({ key, title: current.find(g => g.key === key)!.title, position: i + 1 }))
   const serviceRows = groupKeys.flatMap(gk => {
     const g = current.find(x => x.key === gk)!
@@ -298,10 +317,10 @@ export async function saveServiceOrder(groupKeys: string[], itemKeys: Record<str
     })
   })
   const g1 = await supabase.from('mass_service_groups').upsert(groupRows, { onConflict: 'key' })
-  if (g1.error) return g1.error.message
-  const g2 = await supabase.from('mass_services').upsert(serviceRows, { onConflict: 'key' })
-  if (g2.error) return g2.error.message
+  const g2 = g1.error ? null : await supabase.from('mass_services').upsert(serviceRows, { onConflict: 'key' })
   await loadMass()
+  if (g1.error) return g1.error.message
+  if (g2?.error) return g2.error.message
   return null
 }
 
@@ -330,7 +349,14 @@ export function updateGroup(key: string, title: string, color: string | null): P
 /** الخدمات: delete a group and its services (the database cascades). */
 export const deleteGroup = (key: string) => write(() => supabase.from('mass_service_groups').delete().eq('key', key))
 
-export type ServiceInput = { name: string; groupKey: string; double: boolean; slotLabels: string[] }
+export type ServiceInput = { name: string; groupKey: string; double: boolean; slotLabels: string[]; link: string }
+
+/** "youtube.com/…" → "https://youtube.com/…"; empty → null. */
+export function normalizeLink(link: string): string | null {
+  const l = link.trim()
+  if (!l) return null
+  return /^[a-z][a-z0-9+.-]*:/i.test(l) ? l : `https://${l}`
+}
 
 const serviceRow = (key: string, d: ServiceInput, position: number) => ({
   key,
@@ -339,6 +365,8 @@ const serviceRow = (key: string, d: ServiceInput, position: number) => ({
   slots: d.double ? 2 : 1,
   slot_labels: d.double ? [d.slotLabels[0] ?? '', d.slotLabels[1] ?? ''].map(l => l.trim()) : null,
   position,
+  // the link column exists only after 041: leave it out until then
+  ...(state.linksReady ? { link: normalizeLink(d.link) } : {}),
 })
 
 /** الخدمات: a new service at the end of its group. */
