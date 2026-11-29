@@ -828,6 +828,8 @@ const dict = {
   massWhatsapp: { ar: "واتساب", en: "WhatsApp" },
   massThingName: { ar: "الخدمة", en: "Service" },
   massGroupKind: { ar: "النوع", en: "Kind" },
+  massLongResponse: { ar: "مرد طويل", en: "Long response" },
+  massLongMissing: { ar: "لازم يتشغّل ملف 045_mass_long_response.sql في Supabase الأول عشان «مرد طويل» يتحفظ.", en: "Run 045_mass_long_response.sql in Supabase first to mark long responses." },
   massKinds: { ar: "أنواع العناوين", en: "Group kinds" },
   massKindsHelp: { ar: "كل عنوان في القداس ← الخدمات ليه نوع. النوع بيحدد لون العنوان، والخانات اللي بتظهر لما تضيف خدمة تحته.", en: "Every group in Mass → Services has a kind. The kind sets the group's colour and the fields shown when you add a service to it." },
   massKindsMissing: { ar: "لازم يتشغّل ملف 044_mass_group_kinds.sql في Supabase الأول عشان تقدر تعدّل الأنواع.", en: "Run 044_mass_group_kinds.sql in Supabase first to edit the kinds." },

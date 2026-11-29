@@ -20,6 +20,8 @@ export type MassItem = {
   link?: string | null
   /** the response in Coptic written in Arabic letters, a line or two (043) */
   response?: string | null
+  /** a long response (045): marked with a red dashed border in القداسات */
+  long?: boolean
 }
 
 /** The most lines one service can have (the database allows the same, 042). */
@@ -145,7 +147,7 @@ export const BUILT_IN_KINDS: MassKind[] = [
   { key: 'hold', title: 'هنمسك ايه', color: 'E49EDD', hasResponse: false, hasMany: true },
   { key: 'responses', title: 'مردات', color: 'FFFF00', hasResponse: true, hasMany: false },
   { key: 'readings', title: 'قراءات', color: 'FF9900', hasResponse: true, hasMany: true },
-  { key: 'incense', title: 'تقديم الشورية', color: '6D9EEB', hasResponse: false, hasMany: true },
+  { key: 'incense', title: 'الشورية', color: '6D9EEB', hasResponse: false, hasMany: true },
 ]
 
 /** The kind a built-in group starts with (what 044 sets); any other group → مردات. */
@@ -155,6 +157,17 @@ export const builtInKind = (groupKey: string) =>
 /** A group's kind; one whose kind was deleted (or unknown) acts as a response with every field. */
 export function kindOf(g: Pick<MassGroup, 'kind'> | undefined, kinds: MassKind[]): MassKind {
   return kinds.find(k => k.key === g?.kind) ?? { key: '', title: '', color: 'FFFF00', hasResponse: true, hasMany: true }
+}
+
+/** A group's title is «النوع: الاسم» — the kind's title, then what was typed (nothing typed → the kind alone). */
+export const groupTitle = (kindTitle: string, rest: string) => (rest.trim() ? `${kindTitle.trim()}: ${rest.trim()}` : kindTitle.trim())
+
+/** What was typed after the kind: «مردات: بعد القسمة» → «بعد القسمة»; an older title without a kind stays whole. */
+export function titleRest(title: string, kinds: MassKind[]): string {
+  const t = title.trim()
+  const prefixes = kinds.flatMap(k => [k.title.trim(), `ال${k.title.trim()}`]).filter(Boolean).sort((a, b) => b.length - a.length)
+  const p = prefixes.find(x => t === x || t.startsWith(`${x}:`) || t.startsWith(`${x} `))
+  return p ? t.slice(p.length).replace(/^\s*:?\s*/, '') : t
 }
 
 /** The kind of a group, and its colour: the kind's when it has one, else the group's own. */
@@ -273,13 +286,15 @@ type State = {
   linksReady: boolean
   /** false until 043 is run: no response text on the services yet */
   responsesReady: boolean
+  /** false until 045 is run: a service cannot be marked «مرد طويل» yet */
+  longReady: boolean
   /** the kinds of group (هنمسك ايه، مردات، …): the built-in ones until 044 is run */
   kinds: MassKind[]
   /** false until 044 is run: the kinds cannot be edited and a group cannot pick one */
   kindsReady: boolean
 }
 
-const EMPTY: State = { masses: [], classes: [], children: [], loaded: false, error: null, groups: MASS_GROUPS, servicesReady: false, colorsReady: false, linksReady: false, responsesReady: false, kinds: BUILT_IN_KINDS, kindsReady: false }
+const EMPTY: State = { masses: [], classes: [], children: [], loaded: false, error: null, groups: MASS_GROUPS, servicesReady: false, colorsReady: false, linksReady: false, responsesReady: false, longReady: false, kinds: BUILT_IN_KINDS, kindsReady: false }
 
 let state: State = EMPTY
 const listeners = new Set<() => void>()
@@ -320,7 +335,9 @@ export async function loadMass() {
   // the 037 list: missing tables or any failure → the built-in list, silently
   // newest columns first, then without them: response (043), link (041)
   const base = 'key,group_key,name,slots,slot_labels,position'
-  let sv = await supabase.from('mass_services').select(`${base},link,response`)
+  let sv = await supabase.from('mass_services').select(`${base},link,response,long_response`)
+  const longReady = !sv.error
+  if (sv.error) sv = (await supabase.from('mass_services').select(`${base},link,response`)) as typeof sv // 045 not run yet
   const responsesReady = !sv.error
   if (sv.error) sv = (await supabase.from('mass_services').select(`${base},link`)) as typeof sv // 043 not run yet
   const linksReady = !sv.error
@@ -341,6 +358,7 @@ export async function loadMass() {
     servicesReady: ready,
     linksReady: ready && linksReady,
     responsesReady: ready && responsesReady,
+    longReady: ready && longReady,
     loaded: true,
     error: null,
     masses: masses.data as Mass[],
@@ -352,7 +370,7 @@ export async function loadMass() {
 
 type GroupRow = { key: string; title: string; position: number; color?: string | null; kind?: string | null }
 type KindRow = { key: string; title: string; color: string; has_response: boolean; has_many: boolean; position: number }
-type ServiceRow = { key: string; group_key: string; name: string; slots: number; slot_labels: string[] | null; position: number; link?: string | null; response?: string | null }
+type ServiceRow = { key: string; group_key: string; name: string; slots: number; slot_labels: string[] | null; position: number; link?: string | null; response?: string | null; long_response?: boolean | null }
 
 /**
  * The schedule from the 037 tables — they hold the whole list (groups and services are added, moved and
@@ -375,6 +393,7 @@ function fromRows(gs: GroupRow[], ss: ServiceRow[], kinds: MassKind[]): MassGrou
           ...(s.slots > 1 ? { slots: s.slots, slotLabels: s.slot_labels ?? [] } : {}),
           link: s.link?.trim() || null,
           response: s.response?.trim() || null,
+          ...(s.long_response ? { long: true } : {}),
         })),
     }))
 }
@@ -434,7 +453,7 @@ export function updateGroup(key: string, title: string, kind: string | null): Pr
 /** الخدمات: delete a group and its services (the database cascades). */
 export const deleteGroup = (key: string) => write(() => supabase.from('mass_service_groups').delete().eq('key', key))
 
-export type ServiceInput = { name: string; groupKey: string; slots: number; slotLabels: string[]; link: string; response: string }
+export type ServiceInput = { name: string; groupKey: string; slots: number; slotLabels: string[]; link: string; response: string; long: boolean }
 
 /** "youtube.com/…" → "https://youtube.com/…"; empty → null. */
 export function normalizeLink(link: string): string | null {
@@ -453,6 +472,7 @@ const serviceRow = (key: string, d: ServiceInput, position: number) => ({
   // the link column exists only after 041: leave it out until then
   ...(state.linksReady ? { link: normalizeLink(d.link) } : {}),
   ...(state.responsesReady ? { response: d.response.trim() || null } : {}),
+  ...(state.longReady ? { long_response: d.long } : {}),
 })
 
 /** الخدمات: a new service at the end of its group. */

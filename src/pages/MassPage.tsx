@@ -18,6 +18,8 @@ import {
   deleteService,
   groupFill,
   kindOf,
+  groupTitle,
+  titleRest,
   slotCount,
   slotsOf,
   slotText,
@@ -318,6 +320,13 @@ export function MassesPage() {
 // ---- one mass -----------------------------------------------------------------
 
 const keyOf = (service: string, slot: number) => `${service}#${slot}`
+/** «مرد طويل»: a red dashed frame round its row (كروت) or its cell (جدول), and a small red tag by its name. */
+const longBox = 'm-1.5 rounded-lg border-2! border-dashed! border-red-500! bg-red-50/40 dark:bg-red-500/5'
+const longCell = 'border-2 border-dashed border-red-500 bg-red-50/40 dark:bg-red-500/5'
+function LongTag() {
+  const { t } = useI18n()
+  return <span className="ms-1.5 inline-block whitespace-nowrap rounded-full border border-dashed border-red-500 px-2 py-px align-middle text-xs font-bold text-red-600 dark:text-red-400">{t('massLongResponse')}</span>
+}
 const VIEW_KEY = 'massView'
 const COLLAPSED_KEY = 'massCollapsed'
 const SERVICES_COLLAPSED_KEY = 'massServicesCollapsed'
@@ -427,6 +436,7 @@ export function MassPage({ id }: { id: string }) {
     <>
       <span className="whitespace-pre-line">{it.label}</span>
       {slotCount(it) > 1 && <span className="ms-1 text-sm font-normal text-slate-500">{slotText(it, slot)}</span>}
+      {it.long && <LongTag />}
     </>
   )
 
@@ -435,7 +445,7 @@ export function MassPage({ id }: { id: string }) {
     const service = it.key
     const [servant, child] = pickers(service, slot)
     return (
-      <div key={keyOf(service, slot)} className="grid gap-2 border-t border-slate-100 p-3 first:border-t-0 dark:border-slate-800 sm:grid-cols-3 sm:items-center">
+      <div key={keyOf(service, slot)} className={`grid gap-2 border-t border-slate-100 p-3 first:border-t-0 dark:border-slate-800 sm:grid-cols-3 sm:items-center ${it.long ? longBox : ''}`}>
         {servant}
         {child}
         <span className="font-semibold max-sm:order-first">{slotLabel(it, slot)}</span>
@@ -469,7 +479,7 @@ export function MassPage({ id }: { id: string }) {
                     <tr key={keyOf(it.key, slot)}>
                       <td className={`border border-slate-200 p-1.5 dark:border-slate-700 ${classColor(classes, rows[keyOf(it.key, slot)]?.class_id)?.fill ?? ''}`}>{servant}</td>
                       <td className="border border-slate-200 p-1.5 dark:border-slate-700">{child}</td>
-                      <td className="border border-slate-200 px-3 py-1.5 font-semibold dark:border-slate-700">{slotLabel(it, slot)}</td>
+                      <td className={`px-3 py-1.5 font-semibold ${it.long ? longCell : 'border border-slate-200 dark:border-slate-700'}`}>{slotLabel(it, slot)}</td>
                     </tr>
                   )
                 }),
@@ -838,7 +848,7 @@ export function MassServicesPage() {
                 renderItem={(x, ii, h, drag) => {
                   const it = g.items.find(i => i.key === x.id)!
                   return editing?.kind === 'service' && editing.key === it.key ? (
-                    <ServiceForm serviceKey={it.key} initial={{ name: it.label, groupKey: g.key, slots: slotCount(it), slotLabels: labelsFor(slotCount(it), it.slotLabels), link: it.link ?? '', response: it.response ?? '' }} onDone={done} />
+                    <ServiceForm serviceKey={it.key} initial={{ name: it.label, groupKey: g.key, slots: slotCount(it), slotLabels: labelsFor(slotCount(it), it.slotLabels), link: it.link ?? '', response: it.response ?? '', long: !!it.long }} onDone={done} />
                   ) : (
                     <div className={`flex items-start gap-1 border-t p-2 ${drag ? 'border-indigo-400 bg-white shadow-lg ring-2 ring-indigo-500/30 dark:bg-slate-900' : 'border-slate-100 dark:border-slate-800'}`}>
                       {gripBtn(h, it.label, "mt-0.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800")}
@@ -847,7 +857,10 @@ export function MassServicesPage() {
                       </span>
                       {/* plain text that wraps — no field here, so a long name never scrolls on its own */}
                       <div className="min-w-0 flex-1 py-1.5">
-                        <p className="whitespace-pre-line break-words font-semibold">{it.label}</p>
+                        <p className="whitespace-pre-line break-words font-semibold">
+                          {it.label}
+                          {it.long && <LongTag />}
+                        </p>
                         {slotCount(it) > 1 && <p className="break-words text-sm text-slate-500">{slotsOf(it).map(n => slotText(it, n)).join(' · ')}</p>}
                         {kindOf(g, kinds).hasResponse && <ServiceExtras name={it.label} link={it.link} response={it.response} />}
                       </div>
@@ -863,7 +876,7 @@ export function MassServicesPage() {
               />
 
               {editing?.kind === 'newService' && editing.group === g.key ? (
-                <ServiceForm serviceKey={null} initial={{ name: '', groupKey: g.key, slots: 1, slotLabels: [], link: '', response: '' }} onDone={done} />
+                <ServiceForm serviceKey={null} initial={{ name: '', groupKey: g.key, slots: 1, slotLabels: [], link: '', response: '', long: false }} onDone={done} />
               ) : (
                 <button
                   onClick={() => setEditing({ kind: 'newService', group: g.key })}
@@ -953,7 +966,7 @@ function AutoTextarea({ value, onChange, minRows = 1, className = '', ...rest }:
 function ServiceForm({ serviceKey, initial, onDone }: { serviceKey: string | null; initial: ServiceInput; onDone: () => void }) {
   const { t } = useI18n()
   const { online } = useStore()
-  const { groups, kinds, linksReady, responsesReady } = useMass()
+  const { groups, kinds, linksReady, responsesReady, longReady } = useMass()
   const [d, setD] = useState(initial)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -966,7 +979,9 @@ function ServiceForm({ serviceKey, initial, onDone }: { serviceKey: string | nul
     e.preventDefault()
     setBusy(true)
     setError('')
-    const err = serviceKey ? await updateService(serviceKey, d) : await addService(d)
+    // «مرد طويل» belongs to المردات only: moved to another kind, it is dropped
+    const data = { ...d, long: kind.key === 'responses' && d.long }
+    const err = serviceKey ? await updateService(serviceKey, data) : await addService(data)
     setBusy(false)
     if (err) return setError(err)
     toast(t('massSaved'))
@@ -995,6 +1010,16 @@ function ServiceForm({ serviceKey, initial, onDone }: { serviceKey: string | nul
         <input type="text" inputMode="url" dir="ltr" autoComplete="off" className={input} value={d.link} placeholder={t('phMassLink')} onChange={e => setD({ ...d, link: e.target.value })} disabled={busy || !linksReady} />
         {!linksReady && <span className="text-xs text-amber-700 dark:text-amber-300">{t('massLinkMissing')}</span>}
       </label>
+      {/* «مرد طويل» (المردات only): shown in القداسات with a red dashed border */}
+      {kind.key === 'responses' && (
+      <label className="flex flex-col gap-1">
+        <span className="flex items-center gap-2 text-sm font-semibold">
+          <input type="checkbox" className="size-4 accent-red-600" checked={d.long} onChange={e => setD({ ...d, long: e.target.checked })} disabled={busy || !longReady} />
+          {t('massLongResponse')}
+        </span>
+        {!longReady && <span className="text-xs text-amber-700 dark:text-amber-300">{t('massLongMissing')}</span>}
+      </label>
+      )}
       </>
       )}
       <label className="flex flex-col gap-1.5">
@@ -1063,13 +1088,16 @@ function ServiceForm({ serviceKey, initial, onDone }: { serviceKey: string | nul
   )
 }
 
-/** Add or change a group: its title and its kind (هنمسك ايه، مردات، …) — the kind sets the colour and the fields of its services. */
+/** Add or change a group: its kind (هنمسك ايه، مردات، …) and its name — the title is «النوع: الاسم»; the kind sets the colour and the fields of its services. */
 function GroupForm({ groupKey, initialTitle, initialKind, onDone }: { groupKey: string | null; initialTitle: string; initialKind: string | null; onDone: () => void }) {
   const { t } = useI18n()
   const { online } = useStore()
   const { kinds } = useMass()
-  const [title, setTitle] = useState(initialTitle)
   const [kind, setKind] = useState<string | null>(initialKind ?? kinds.find(k => k.key === 'responses')?.key ?? kinds[0]?.key ?? null)
+  // only what comes after «النوع:» is typed; the kind's title is put before it
+  const [rest, setRest] = useState(() => titleRest(initialTitle, kinds))
+  const picked = kinds.find(k => k.key === kind)
+  const title = picked ? groupTitle(picked.title, rest) : rest.trim()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -1086,11 +1114,7 @@ function GroupForm({ groupKey, initialTitle, initialKind, onDone }: { groupKey: 
 
   return (
     <form onSubmit={submit} className="space-y-3 bg-slate-50 p-3 dark:bg-slate-800/40">
-      <label className="flex flex-col gap-1.5">
-        <span className="text-sm font-semibold">{t('massGroupTitle')}</span>
-        <input required className={input} value={title} onChange={e => setTitle(e.target.value)} disabled={busy} autoFocus />
-      </label>
-      {/* the kind, each in its own colour: the group takes that colour */}
+      {/* the kind first, each in its own colour: the group takes that colour, and its title starts with it */}
       <div className="space-y-1.5">
         <span className="text-sm font-semibold">{t('massGroupKind')}</span>
         <div className="flex flex-wrap gap-2">
@@ -1110,6 +1134,18 @@ function GroupForm({ groupKey, initialTitle, initialKind, onDone }: { groupKey: 
           ))}
         </div>
       </div>
+      {/* the name: «النوع:» stands before it, only the rest is typed */}
+      <label className="flex flex-col gap-1.5">
+        <span className="text-sm font-semibold">{t('massGroupTitle')}</span>
+        <div className="flex items-stretch overflow-hidden rounded-lg border border-slate-300 bg-white focus-within:ring-2 focus-within:ring-indigo-500 dark:border-slate-700 dark:bg-slate-900">
+          {picked && (
+            <span style={{ backgroundColor: `#${picked.color}` }} className="flex shrink-0 items-center whitespace-nowrap px-3 font-bold text-slate-900">
+              {picked.title}:
+            </span>
+          )}
+          <input className="min-w-0 flex-1 bg-transparent px-3 py-2 outline-none" value={rest} onChange={e => setRest(e.target.value)} disabled={busy} autoFocus />
+        </div>
+      </label>
       {error && <p className={errorBox}>{error}</p>}
       <div className="flex gap-2">
         <button disabled={!online || busy || !title.trim()} className="rounded-lg bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-700 disabled:opacity-50">
