@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState, type FormEvent } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { useI18n } from '../lib/i18n'
 import { go, type Path } from '../lib/router'
 import { useStore } from '../lib/store'
@@ -424,7 +424,7 @@ export function MassPage({ id }: { id: string }) {
 
   const slotLabel = (it: MassItem, slot: number) => (
     <>
-      {it.label}
+      <span className="whitespace-pre-line">{it.label}</span>
       {slotCount(it) > 1 && <span className="ms-1 text-sm font-normal text-slate-500">{slotText(it, slot)}</span>}
     </>
   )
@@ -813,7 +813,7 @@ export function MassServicesPage() {
                       </span>
                       {/* plain text that wraps — no field here, so a long name never scrolls on its own */}
                       <div className="min-w-0 flex-1 py-1.5">
-                        <p className="break-words font-semibold">{it.label}</p>
+                        <p className="whitespace-pre-line break-words font-semibold">{it.label}</p>
                         {slotCount(it) > 1 && <p className="break-words text-sm text-slate-500">{slotsOf(it).map(n => slotText(it, n)).join(' · ')}</p>}
                         <ServiceExtras name={it.label} link={it.link} response={it.response} />
                       </div>
@@ -901,6 +901,18 @@ function ServiceExtras({ name, link, response }: { name: string; link?: string |
   )
 }
 
+/** A text box that grows with what is typed (Enter starts a new line), so a long text shows whole. */
+function AutoTextarea({ value, onChange, minRows = 1, className = '', ...rest }: { value: string; onChange: (v: string) => void; minRows?: number; className?: string; required?: boolean; disabled?: boolean; autoFocus?: boolean }) {
+  const ref = useRef<HTMLTextAreaElement>(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${el.scrollHeight + 2}px`
+  }, [value])
+  return <textarea ref={ref} rows={minRows} value={value} onChange={e => onChange(e.target.value)} className={`${className} resize-none overflow-hidden leading-relaxed`} {...rest} />
+}
+
 /** Add or change a service: its name, its group, one line or two (with a name for each line), its link. */
 function ServiceForm({ serviceKey, initial, onDone }: { serviceKey: string | null; initial: ServiceInput; onDone: () => void }) {
   const { t } = useI18n()
@@ -927,12 +939,12 @@ function ServiceForm({ serviceKey, initial, onDone }: { serviceKey: string | nul
     <form onSubmit={submit} className="space-y-3 border-t border-slate-100 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/40">
       <label className="flex flex-col gap-1.5">
         <span className="text-sm font-semibold">{t('massServiceName')}</span>
-        <input required className={input} value={d.name} onChange={e => setD({ ...d, name: e.target.value })} disabled={busy} autoFocus />
+        <AutoTextarea required className={input} value={d.name} onChange={v => setD({ ...d, name: v })} disabled={busy} autoFocus />
       </label>
       {/* the response's words: Coptic in Arabic letters, two lines by default (Enter starts a new line) */}
       <label className="flex flex-col gap-1.5">
         <span className="text-sm font-semibold">{t('massResponse')}</span>
-        <textarea rows={2} className={`${input} resize-y leading-relaxed`} value={d.response} onChange={e => setD({ ...d, response: e.target.value })} disabled={busy || !responsesReady} />
+        <AutoTextarea className={input} minRows={2} value={d.response} onChange={v => setD({ ...d, response: v })} disabled={busy || !responsesReady} />
         {!responsesReady && <span className="text-xs text-amber-700 dark:text-amber-300">{t('massResponseMissing')}</span>}
       </label>
       <label className="flex flex-col gap-1.5">

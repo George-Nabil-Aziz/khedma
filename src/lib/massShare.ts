@@ -15,8 +15,10 @@ export type MassSheetData = {
 }
 
 
+/** A name typed on several lines reads as one line in Excel, the picture and the WhatsApp text. */
+const oneLine = (s: string) => s.replace(/\s*\n\s*/g, ' ')
 /** "دورة البولس (1) الصليب", or the plain name. */
-export const serviceName = (it: MassItem, slot: number) => (slotCount(it) > 1 ? `${it.label} ${slotText(it, slot)}` : it.label)
+export const serviceName = (it: MassItem, slot: number) => (slotCount(it) > 1 ? `${oneLine(it.label)} ${slotText(it, slot)}` : oneLine(it.label))
 
 function pick(d: MassSheetData, it: MassItem, slot: number) {
   const a = d.rows[`${it.key}#${slot}`]
