@@ -17,12 +17,12 @@ import {
   updateService,
   deleteService,
   groupFill,
+  kindOf,
   slotCount,
   slotsOf,
   slotText,
   labelsFor,
   MAX_SLOTS,
-  GROUP_FILLS,
   type ServiceInput,
   type MassItem,
   createMass,
@@ -320,6 +320,7 @@ export function MassesPage() {
 const keyOf = (service: string, slot: number) => `${service}#${slot}`
 const VIEW_KEY = 'massView'
 const COLLAPSED_KEY = 'massCollapsed'
+const SERVICES_COLLAPSED_KEY = 'massServicesCollapsed'
 /** A button of the export row. */
 const outBtn = 'flex min-w-0 items-center justify-center gap-1.5 rounded-lg px-2 py-3 text-sm font-bold text-white disabled:opacity-60 sm:gap-2 sm:px-5'
 
@@ -711,8 +712,24 @@ type Editing = { kind: 'service'; key: string } | { kind: 'newService'; group: s
 export function MassServicesPage() {
   const { t } = useI18n()
   const { online } = useStore()
-  const { groups, servicesReady, loaded, error } = useMass()
+  const { groups, kinds, servicesReady, loaded, error } = useMass()
   const [editing, setEditing] = useState<Editing>(null)
+  // the groups folded shut, remembered on this device; a new group is open
+  const [collapsed, setCollapsedState] = useState<string[]>(() => {
+    try {
+      const v = JSON.parse(load(SERVICES_COLLAPSED_KEY) ?? '[]')
+      return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []
+    } catch {
+      return []
+    }
+  })
+  const setCollapsed = (keys: string[]) => {
+    setCollapsedState(keys)
+    save(SERVICES_COLLAPSED_KEY, JSON.stringify(keys))
+  }
+  const isOpen = (key: string) => !collapsed.includes(key)
+  const anyOpen = groups.some(g => isOpen(g.key))
+  const toggleGroup = (key: string) => setCollapsed(isOpen(key) ? [...collapsed, key] : collapsed.filter(x => x !== key))
 
   useEffect(() => {
     loadMass()
@@ -760,10 +777,20 @@ export function MassServicesPage() {
       {!servicesReady && !error && online && <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">{t('massServicesMissing')}</p>}
 
       {/* totals from the list as it is now: services, and lines to fill (a two-line service counts twice) */}
-      <p className="rounded-xl bg-indigo-50 px-4 py-2.5 text-sm font-semibold text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300">
-        {t('massTotalServices')}: <span dir="ltr">{groups.reduce((n, g) => n + g.items.length, 0)}</span> · {t('massTotalLines')}:{' '}
-        <span dir="ltr">{groups.reduce((n, g) => n + g.items.reduce((m, it) => m + slotCount(it), 0), 0)}</span>
-      </p>
+      <div className="flex gap-2">
+        <p className="min-w-0 flex-1 rounded-xl bg-indigo-50 px-4 py-2.5 text-sm font-semibold text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300">
+          {t('massTotalServices')}: <span dir="ltr">{groups.reduce((n, g) => n + g.items.length, 0)}</span> · {t('massTotalLines')}:{' '}
+          <span dir="ltr">{groups.reduce((n, g) => n + g.items.reduce((m, it) => m + slotCount(it), 0), 0)}</span>
+        </p>
+        {groups.length > 0 && (
+          <button
+            onClick={() => setCollapsed(anyOpen ? groups.map(g => g.key) : [])}
+            className="shrink-0 whitespace-nowrap rounded-xl border border-slate-300 px-4 text-sm font-semibold text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+          >
+            {anyOpen ? t('massCollapseAll') : t('massExpandAll')}
+          </button>
+        )}
+      </div>
 
       <SortableList
         items={groups.map(g => ({ id: g.key }))}
@@ -775,14 +802,18 @@ export function MassServicesPage() {
           return (
             <section className={`overflow-hidden rounded-xl border bg-white dark:bg-slate-900 ${dragging ? 'border-indigo-400 shadow-lg ring-2 ring-indigo-500/30' : 'border-slate-200 dark:border-slate-800'}`}>
               {editing?.kind === 'group' && editing.key === g.key ? (
-                <GroupForm groupKey={g.key} initialTitle={g.title} initialColor={groupFill(g).hex} onDone={done} />
+                <GroupForm groupKey={g.key} initialTitle={g.title} initialKind={g.kind ?? null} onDone={done} />
               ) : (
                 <div style={bar.style} className={`${bar.className} flex items-center gap-1 p-2`}>
                   {gripBtn(handle, g.title, "text-slate-600 hover:bg-black/10")}
                   <span dir="ltr" className="w-6 shrink-0 text-center text-sm tabular-nums text-slate-700">
                     {gi + 1}
                   </span>
-                  <h3 className="min-w-0 flex-1 break-words font-bold">{g.title}</h3>
+                  {/* the title folds / unfolds the group */}
+                  <button type="button" onClick={() => toggleGroup(g.key)} aria-expanded={isOpen(g.key)} className="flex min-w-0 flex-1 items-center gap-1.5 text-start">
+                    <ChevronDownIcon className={`size-4 shrink-0 text-slate-600 transition-transform ${isOpen(g.key) ? '' : 'ltr:-rotate-90 rtl:rotate-90'}`} />
+                    <h3 className="min-w-0 break-words font-bold">{g.title}</h3>
+                  </button>
                   {/* how many services in the group, and (when a two-line one makes it more) how many lines */}
                   <span dir="ltr" title={t('massTotalServices')} className="shrink-0 rounded-full bg-white/80 px-2 py-0.5 text-xs font-bold text-slate-800 ring-1 ring-black/10">
                     {g.items.length}
@@ -797,6 +828,9 @@ export function MassServicesPage() {
                 </div>
               )}
 
+              {/* folded: only the title bar shows */}
+              {isOpen(g.key) && (
+              <>
               <SortableList
                 items={g.items.map(i => ({ id: i.key }))}
                 onChange={v => reorder(groups.map(x => x.key), { ...itemKeys(), [g.key]: v.map(x => x.id) })}
@@ -815,7 +849,7 @@ export function MassServicesPage() {
                       <div className="min-w-0 flex-1 py-1.5">
                         <p className="whitespace-pre-line break-words font-semibold">{it.label}</p>
                         {slotCount(it) > 1 && <p className="break-words text-sm text-slate-500">{slotsOf(it).map(n => slotText(it, n)).join(' · ')}</p>}
-                        <ServiceExtras name={it.label} link={it.link} response={it.response} />
+                        {kindOf(g, kinds).hasResponse && <ServiceExtras name={it.label} link={it.link} response={it.response} />}
                       </div>
                       <button className={iconBtn} disabled={off} onClick={() => setEditing({ kind: 'service', key: it.key })} aria-label={`${t('edit')}: ${it.label}`}>
                         <PencilIcon className="size-4 text-slate-500" />
@@ -840,6 +874,8 @@ export function MassServicesPage() {
                   {t('massAddService')}
                 </button>
               )}
+              </>
+              )}
             </section>
           )
         }}
@@ -847,7 +883,7 @@ export function MassServicesPage() {
 
       {editing?.kind === 'newGroup' ? (
         <section className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-          <GroupForm groupKey={null} initialTitle="" initialColor={GROUP_FILLS[0].hex} onDone={done} />
+          <GroupForm groupKey={null} initialTitle="" initialKind={null} onDone={done} />
         </section>
       ) : (
         <button
@@ -917,12 +953,14 @@ function AutoTextarea({ value, onChange, minRows = 1, className = '', ...rest }:
 function ServiceForm({ serviceKey, initial, onDone }: { serviceKey: string | null; initial: ServiceInput; onDone: () => void }) {
   const { t } = useI18n()
   const { online } = useStore()
-  const { groups, linksReady, responsesReady } = useMass()
+  const { groups, kinds, linksReady, responsesReady } = useMass()
   const [d, setD] = useState(initial)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   // fewer lines keeps the names of the first ones; more adds empty ones at the end
   const setCount = (n: number) => setD({ ...d, slots: Math.min(MAX_SLOTS, Math.max(1, n)), slotLabels: labelsFor(Math.max(1, n), d.slotLabels) })
+  // the group's kind decides the fields: a response (المرد بالقبطى + link) or a thing to hold; more than one or not
+  const kind = kindOf(groups.find(g => g.key === d.groupKey), kinds)
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -938,10 +976,12 @@ function ServiceForm({ serviceKey, initial, onDone }: { serviceKey: string | nul
   return (
     <form onSubmit={submit} className="space-y-3 border-t border-slate-100 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/40">
       <label className="flex flex-col gap-1.5">
-        <span className="text-sm font-semibold">{t('massServiceName')}</span>
+        <span className="text-sm font-semibold">{t(kind.hasResponse ? 'massServiceName' : 'massThingName')}</span>
         <AutoTextarea required className={input} minRows={2} value={d.name} onChange={v => setD({ ...d, name: v })} disabled={busy} autoFocus />
       </label>
-      {/* the response's words: Coptic in Arabic letters, two lines by default (Enter starts a new line) */}
+      {/* a response only (not a thing to hold): its words in Coptic, and its link */}
+      {kind.hasResponse && (
+      <>
       <label className="flex flex-col gap-1.5">
         <span className="text-sm font-semibold">{t('massResponse')}</span>
         <AutoTextarea className={input} minRows={2} value={d.response} onChange={v => setD({ ...d, response: v })} disabled={busy || !responsesReady} />
@@ -955,6 +995,8 @@ function ServiceForm({ serviceKey, initial, onDone }: { serviceKey: string | nul
         <input type="text" inputMode="url" dir="ltr" autoComplete="off" className={input} value={d.link} placeholder={t('phMassLink')} onChange={e => setD({ ...d, link: e.target.value })} disabled={busy || !linksReady} />
         {!linksReady && <span className="text-xs text-amber-700 dark:text-amber-300">{t('massLinkMissing')}</span>}
       </label>
+      </>
+      )}
       <label className="flex flex-col gap-1.5">
         <span className="text-sm font-semibold">{t('massServiceGroup')}</span>
         <select className={input} value={d.groupKey} onChange={e => setD({ ...d, groupKey: e.target.value })} disabled={busy}>
@@ -965,7 +1007,8 @@ function ServiceForm({ serviceKey, initial, onDone }: { serviceKey: string | nul
           ))}
         </select>
       </label>
-      {/* «more than one»: ticked opens how many (from 2, with − / +) and a name for each; unticked = one */}
+      {/* «more than one» (where the kind allows it, or a service that already has more): ticked opens how many (from 2, − / +) and a name for each */}
+      {(kind.hasMany || d.slots > 1) && (
       <div className="space-y-2">
         <label className="flex items-center gap-2 text-sm font-semibold">
           <input type="checkbox" className="size-4" checked={d.slots > 1} onChange={e => setCount(e.target.checked ? 2 : 1)} disabled={busy} />
@@ -1006,6 +1049,7 @@ function ServiceForm({ serviceKey, initial, onDone }: { serviceKey: string | nul
             </div>
           ))}
       </div>
+      )}
       {error && <p className={errorBox}>{error}</p>}
       <div className="flex gap-2">
         <button disabled={!online || busy || !d.name.trim()} className="rounded-lg bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-700 disabled:opacity-50">
@@ -1019,12 +1063,13 @@ function ServiceForm({ serviceKey, initial, onDone }: { serviceKey: string | nul
   )
 }
 
-/** Add or change a group: its title and the colour of its title row (the sheet's colours). */
-function GroupForm({ groupKey, initialTitle, initialColor, onDone }: { groupKey: string | null; initialTitle: string; initialColor: string; onDone: () => void }) {
+/** Add or change a group: its title and its kind (هنمسك ايه، مردات، …) — the kind sets the colour and the fields of its services. */
+function GroupForm({ groupKey, initialTitle, initialKind, onDone }: { groupKey: string | null; initialTitle: string; initialKind: string | null; onDone: () => void }) {
   const { t } = useI18n()
   const { online } = useStore()
+  const { kinds } = useMass()
   const [title, setTitle] = useState(initialTitle)
-  const [color, setColor] = useState(initialColor)
+  const [kind, setKind] = useState<string | null>(initialKind ?? kinds.find(k => k.key === 'responses')?.key ?? kinds[0]?.key ?? null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -1032,7 +1077,7 @@ function GroupForm({ groupKey, initialTitle, initialColor, onDone }: { groupKey:
     e.preventDefault()
     setBusy(true)
     setError('')
-    const err = groupKey ? await updateGroup(groupKey, title, color) : await addGroup(title, color)
+    const err = groupKey ? await updateGroup(groupKey, title, kind) : await addGroup(title, kind)
     setBusy(false)
     if (err) return setError(err)
     toast(t('massSaved'))
@@ -1045,20 +1090,23 @@ function GroupForm({ groupKey, initialTitle, initialColor, onDone }: { groupKey:
         <span className="text-sm font-semibold">{t('massGroupTitle')}</span>
         <input required className={input} value={title} onChange={e => setTitle(e.target.value)} disabled={busy} autoFocus />
       </label>
+      {/* the kind, each in its own colour: the group takes that colour */}
       <div className="space-y-1.5">
-        <span className="text-sm font-semibold">{t('massGroupColor')}</span>
+        <span className="text-sm font-semibold">{t('massGroupKind')}</span>
         <div className="flex flex-wrap gap-2">
-          {GROUP_FILLS.map(f => (
+          {kinds.map(k => (
             <button
-              key={f.hex}
+              key={k.key}
               type="button"
-              onClick={() => setColor(f.hex)}
-              aria-label={f.name}
-              aria-pressed={color === f.hex}
-              title={f.name}
-              style={{ backgroundColor: `#${f.hex}` }}
-              className={`size-9 rounded-full ring-1 ring-black/20 ${color === f.hex ? 'outline outline-2 outline-offset-2 outline-indigo-600 dark:outline-indigo-300' : ''}`}
-            />
+              onClick={() => setKind(k.key)}
+              aria-pressed={kind === k.key}
+              disabled={busy}
+              style={{ backgroundColor: `#${k.color}` }}
+              className={`rounded-full px-3.5 py-1.5 text-sm font-bold text-slate-900 ring-1 ring-black/20 ${kind === k.key ? 'outline outline-2 outline-offset-2 outline-indigo-600 dark:outline-indigo-300' : 'opacity-80'}`}
+            >
+              {kind === k.key && '✓ '}
+              {k.title}
+            </button>
           ))}
         </div>
       </div>

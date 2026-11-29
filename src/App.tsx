@@ -25,6 +25,7 @@ import { TripPage, TripsPage } from './pages/TripsPage'
 import { NotificationsPage } from './pages/NotificationsPage'
 import { DaysPage } from './pages/DaysPage'
 import { MassChildrenPage, MassNamesPage, MassPage, MassServantsPage, MassServicesPage, MassesPage } from './pages/MassPage'
+import { MassKindsPage } from './pages/MassKindsPage'
 import { MassSharePage } from './pages/MassSharePage'
 import { refreshMassAccess, useMassAccess } from './lib/mass'
 import { ExportPage } from './pages/ExportPage'
@@ -118,6 +119,7 @@ function Routes({ email, userId, admin }: { email: string; userId: string; admin
   if (mass && route.name === 'mass-children') return page('mass', <MassChildrenPage />)
   if (mass && route.name === 'mass') return page('mass', <MassPage id={route.id} />)
   if (admin && route.name === 'settings') return settings(<SettingsPage />)
+  if (admin && route.name === 'mass-kinds') return settings(<MassKindsPage />)
   if (route.name === 'classes') return page('classes', <ClassesPage admin={admin} />)
   // No class yet: say so, and offer to create one or join a colleague's with a code.
   if ((lastSyncAt || syncError) && activeClasses(classes).length === 0) return page('classes', <NoClass />)

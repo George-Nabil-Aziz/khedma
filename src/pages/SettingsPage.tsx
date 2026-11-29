@@ -12,7 +12,7 @@ export function settingsTabs(admin: boolean): { name: Route['name']; path: Path;
     { name: 'notifications', path: '/notifications', label: 'notifications' },
     { name: 'days', path: '/days', label: 'daysTitle' },
     // admins only: الأعمدة (add, delete, order) and إعدادات الخدمة
-    ...(admin ? [{ name: 'fields', path: '/fields', label: 'customize' } as const, { name: 'settings', path: '/settings', label: 'serviceSettings' } as const] : []),
+    ...(admin ? [{ name: 'fields', path: '/fields', label: 'customize' } as const, { name: 'settings', path: '/settings', label: 'serviceSettings' } as const, { name: 'mass-kinds', path: '/mass-kinds', label: 'massKinds' } as const] : []),
     { name: 'install', path: '/install', label: 'installApp' },
     { name: 'help', path: '/help', label: 'howToUse' },
     { name: 'sync', path: '/sync', label: 'sync' },

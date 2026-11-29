@@ -37,6 +37,8 @@ export type MassGroup = {
   key: string
   title: string
   items: MassItem[]
+  /** the kind (044): sets the colour and the fields of its services */
+  kind?: string | null
   /** the fill of its title row, hex without '#' (040); absent = the built-in one for its key */
   color?: string | null
 }
@@ -124,6 +126,50 @@ export const MASS_GROUPS: MassGroup[] = [
   },
   { key: 'after_fraction', title: 'مردات بعد القسمة', items: [] },
 ]
+
+// ---- the kind of a group (044): its colour, and which fields its services have ----------------
+
+export type MassKind = {
+  key: string
+  title: string
+  /** the fill of its groups' title rows, hex without '#' */
+  color: string
+  /** a response: the name is «المرد», with المرد بالقبطى and the link; otherwise a thing to hold / do */
+  hasResponse: boolean
+  /** a service can have more than one line («الخدمة دى أكتر من واحد») */
+  hasMany: boolean
+}
+
+/** The kinds before 044 is run — the same ones 044 seeds. */
+export const BUILT_IN_KINDS: MassKind[] = [
+  { key: 'hold', title: 'هنمسك ايه', color: 'E49EDD', hasResponse: false, hasMany: true },
+  { key: 'responses', title: 'مردات', color: 'FFFF00', hasResponse: true, hasMany: false },
+  { key: 'readings', title: 'قراءات', color: 'FF9900', hasResponse: true, hasMany: true },
+  { key: 'incense', title: 'تقديم الشورية', color: '6D9EEB', hasResponse: false, hasMany: true },
+]
+
+/** The kind a built-in group starts with (what 044 sets); any other group → مردات. */
+export const builtInKind = (groupKey: string) =>
+  groupKey === 'hold_lamb' || groupKey === 'hold_readers' ? 'hold' : groupKey === 'readings' ? 'readings' : groupKey === 'incense' ? 'incense' : 'responses'
+
+/** A group's kind; one whose kind was deleted (or unknown) acts as a response with every field. */
+export function kindOf(g: Pick<MassGroup, 'kind'> | undefined, kinds: MassKind[]): MassKind {
+  return kinds.find(k => k.key === g?.kind) ?? { key: '', title: '', color: 'FFFF00', hasResponse: true, hasMany: true }
+}
+
+/** The kind of a group, and its colour: the kind's when it has one, else the group's own. */
+const kindFields = (kind: string | null, color: string | null, kinds: MassKind[]) => ({ kind, color: kinds.find(k => k.key === kind)?.color ?? color })
+
+/** The built-in list with the kinds laid on (before the 037 tables exist). */
+const withKinds = (groups: MassGroup[], kinds: MassKind[]): MassGroup[] => groups.map(g => ({ ...g, ...kindFields(builtInKind(g.key), g.color ?? null, kinds) }))
+
+/** أنواع العناوين: add, change or delete a kind (its groups take the new colour at once). */
+export function saveKind(key: string | null, k: Omit<MassKind, 'key'>): Promise<string | null> {
+  const position = key ? state.kinds.findIndex(x => x.key === key) + 1 : state.kinds.length + 1
+  const row = { key: key ?? newKey('k'), title: k.title.trim(), color: k.color.toUpperCase(), has_response: k.hasResponse, has_many: k.hasMany, position }
+  return write(() => supabase.from('mass_group_kinds').upsert(row, { onConflict: 'key' }))
+}
+export const deleteKind = (key: string) => write(() => supabase.from('mass_group_kinds').delete().eq('key', key))
 
 // ---- the colour of a group (its title row, as on the owner's sheet) ---------------------------
 
@@ -227,9 +273,13 @@ type State = {
   linksReady: boolean
   /** false until 043 is run: no response text on the services yet */
   responsesReady: boolean
+  /** the kinds of group (هنمسك ايه، مردات، …): the built-in ones until 044 is run */
+  kinds: MassKind[]
+  /** false until 044 is run: the kinds cannot be edited and a group cannot pick one */
+  kindsReady: boolean
 }
 
-const EMPTY: State = { masses: [], classes: [], children: [], loaded: false, error: null, groups: MASS_GROUPS, servicesReady: false, colorsReady: false, linksReady: false, responsesReady: false }
+const EMPTY: State = { masses: [], classes: [], children: [], loaded: false, error: null, groups: MASS_GROUPS, servicesReady: false, colorsReady: false, linksReady: false, responsesReady: false, kinds: BUILT_IN_KINDS, kindsReady: false }
 
 let state: State = EMPTY
 const listeners = new Set<() => void>()
@@ -275,11 +325,19 @@ export async function loadMass() {
   if (sv.error) sv = (await supabase.from('mass_services').select(`${base},link`)) as typeof sv // 043 not run yet
   const linksReady = !sv.error
   if (sv.error) sv = (await supabase.from('mass_services').select(base)) as typeof sv // 041 not run yet
-  let g = await supabase.from('mass_service_groups').select('key,title,position,color')
+  // the kinds (044) and each group's kind; before 044: the built-in kinds, a group's kind from its key
+  const k = await supabase.from('mass_group_kinds').select('key,title,color,has_response,has_many,position')
+  const kindsReady = !k.error
+  const kinds: MassKind[] = kindsReady
+    ? (k.data as KindRow[]).sort((a, b) => a.position - b.position).map(r => ({ key: r.key, title: r.title.trim(), color: r.color, hasResponse: r.has_response, hasMany: r.has_many }))
+    : BUILT_IN_KINDS
+  let g = await supabase.from('mass_service_groups').select(kindsReady ? 'key,title,position,color,kind' : 'key,title,position,color')
   if (g.error) g = (await supabase.from('mass_service_groups').select('key,title,position')) as typeof g // 040 not run yet
   const ready = !g.error && !sv.error
   set({
-    groups: ready ? fromRows(g.data as GroupRow[], sv.data as ServiceRow[]) : MASS_GROUPS,
+    groups: ready ? fromRows(g.data as unknown as GroupRow[], sv.data as ServiceRow[], kinds) : withKinds(MASS_GROUPS, kinds),
+    kinds,
+    kindsReady: ready && kindsReady,
     servicesReady: ready,
     linksReady: ready && linksReady,
     responsesReady: ready && responsesReady,
@@ -292,21 +350,22 @@ export async function loadMass() {
   })
 }
 
-type GroupRow = { key: string; title: string; position: number; color?: string | null }
+type GroupRow = { key: string; title: string; position: number; color?: string | null; kind?: string | null }
+type KindRow = { key: string; title: string; color: string; has_response: boolean; has_many: boolean; position: number }
 type ServiceRow = { key: string; group_key: string; name: string; slots: number; slot_labels: string[] | null; position: number; link?: string | null; response?: string | null }
 
 /**
  * The schedule from the 037 tables — they hold the whole list (groups and services are added, moved and
  * deleted in the app). Tables that were never seeded → the built-in list.
  */
-function fromRows(gs: GroupRow[], ss: ServiceRow[]): MassGroup[] {
-  if (!gs.length) return MASS_GROUPS
+function fromRows(gs: GroupRow[], ss: ServiceRow[], kinds: MassKind[]): MassGroup[] {
+  if (!gs.length) return withKinds(MASS_GROUPS, kinds)
   return [...gs]
     .sort((a, b) => a.position - b.position)
-    .map(g => ({
+    .map((g): MassGroup => ({
       key: g.key,
       title: g.title.trim(),
-      color: g.color ?? null,
+      ...kindFields(g.kind ?? builtInKind(g.key), g.color ?? null, kinds),
       items: ss
         .filter(s => s.group_key === g.key)
         .sort((a, b) => a.position - b.position)
@@ -349,23 +408,27 @@ export async function saveServiceOrder(groupKeys: string[], itemKeys: Record<str
 /** A key for a service or group made in the app (the built-in ones keep theirs). */
 const newKey = (prefix: string) => `${prefix}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
 
-/** The colour column exists only after 040: without it the group is saved without its colour. */
-async function upsertGroup(row: { key: string; title: string; position: number; color: string | null }) {
-  const first = await supabase.from('mass_service_groups').upsert(row, { onConflict: 'key' })
+/** Save a group, leaving out what its database lacks yet: the kind (044), then the colour (040). */
+async function upsertGroup(row: { key: string; title: string; position: number; color: string | null; kind: string | null }) {
+  const { kind: _kind, ...noKind } = row
+  const first = await supabase.from('mass_service_groups').upsert(state.kindsReady ? row : noKind, { onConflict: 'key' })
   if (!first.error || !first.error.message.includes('color')) return first
-  const { color: _color, ...plain } = row
+  const { color: _color, ...plain } = noKind
   return supabase.from('mass_service_groups').upsert(plain, { onConflict: 'key' })
 }
 
-/** الخدمات: a new group at the end. */
-export function addGroup(title: string, color: string | null): Promise<string | null> {
-  return write(() => upsertGroup({ key: newKey('g'), title: title.trim(), position: state.groups.length + 1, color }))
+/** A group takes its kind's colour. */
+const kindColor = (kind: string | null) => state.kinds.find(k => k.key === kind)?.color ?? null
+
+/** الخدمات: a new group at the end, of a kind. */
+export function addGroup(title: string, kind: string | null): Promise<string | null> {
+  return write(() => upsertGroup({ key: newKey('g'), title: title.trim(), position: state.groups.length + 1, color: kindColor(kind), kind }))
 }
 
-/** الخدمات: rename a group and/or change its colour. */
-export function updateGroup(key: string, title: string, color: string | null): Promise<string | null> {
+/** الخدمات: rename a group and/or change its kind. */
+export function updateGroup(key: string, title: string, kind: string | null): Promise<string | null> {
   const position = state.groups.findIndex(g => g.key === key) + 1 // the place it has now
-  return write(() => upsertGroup({ key, title: title.trim(), position, color }))
+  return write(() => upsertGroup({ key, title: title.trim(), position, color: kindColor(kind), kind }))
 }
 
 /** الخدمات: delete a group and its services (the database cascades). */
