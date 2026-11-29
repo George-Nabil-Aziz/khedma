@@ -44,13 +44,14 @@ import {
   type MassClass,
 } from '../lib/mass'
 import { openPicker } from '../lib/picker'
+import { duties, massImage, massText, servantText } from '../lib/massShare'
 import { load, save } from '../lib/storage'
 import { telLink, whatsappLink } from '../lib/phones'
 import { Loading } from '../components/Loading'
 import { SortableList, type DragHandle } from '../components/SortableList'
 import { toast } from '../components/Toast'
 import { confirmDialog } from '../components/ConfirmDialog'
-import { ArrowBackIcon, CardsIcon, ChurchIcon, CloudOffIcon, HashIcon, LinkIcon, PencilIcon, PhoneIcon, ChevronDownIcon, CopyIcon, GripIcon, ImageIcon, SheetIcon, ShareIcon, PlusIcon, TableIcon, TrashIcon, WhatsAppIcon, XIcon } from '../components/Icons'
+import { ArrowBackIcon, CardsIcon, ChurchIcon, CloudOffIcon, HashIcon, LinkIcon, PencilIcon, PhoneIcon, ChevronDownIcon, CopyIcon, DownloadIcon, GripIcon, ImageIcon, SheetIcon, ShareIcon, PlusIcon, TableIcon, TrashIcon, WhatsAppIcon, XIcon } from '../components/Icons'
 
 const input =
   'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800'
@@ -83,39 +84,63 @@ function OfflineNote() {
   )
 }
 
-/** العدد: how many lines of this mass each child serves in. */
+/** العدد: each child serving in this mass, how many lines, and — folded under the name — what they do. */
 function CountsTable({ rows }: { rows: Record<string, MassAssignment> }) {
   const { t } = useI18n()
-  const { classes, children } = useMass()
+  const { classes, children, groups } = useMass()
   const counts = massCounts(rows, children, classes)
-  const th = 'border border-slate-200 bg-slate-100 px-3 py-2 text-start text-sm font-bold dark:border-slate-700 dark:bg-slate-800'
-  const td = 'border border-slate-200 px-3 py-2 dark:border-slate-700'
+  const all = duties({ groups, rows, children }, t('massAltarDuty'))
+  const [closed, setClosed] = useState<string[]>([])
+  const anyOpen = counts.some(x => !closed.includes(x.child.id))
+  const toggle = (id: string) => setClosed(c => (c.includes(id) ? c.filter(x => x !== id) : [...c, id]))
   return (
     <div className="space-y-3">
-      <p className="font-semibold">
-        {t('massChildrenServing')}: <span dir="ltr">{counts.length}</span>
-      </p>
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-        <table className="w-full min-w-[420px] border-collapse text-start">
-          <thead>
-            <tr>
-              <th className={`${th} w-12`}>#</th>
-              <th className={th}>{t('massServed')}</th>
-              <th className={th}>{t('massServant')}</th>
-              <th className={`${th} w-20`}>{t('massCount')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {counts.map((x, i) => (
-              <tr key={x.child.id}>
-                <td className={`${td} text-center text-slate-500`}>{i + 1}</td>
-                <td className={`${td} font-semibold`}>{x.child.name}</td>
-                <td className={`${td} ${classColor(classes, x.cls?.id)?.fill ?? ''}`}>{x.cls?.name}</td>
-                <td className={`${td} text-center font-bold`}>{x.count}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="flex items-center gap-2">
+        <p className="flex-1 font-semibold">
+          {t('massChildrenServing')}: <span dir="ltr">{counts.length}</span>
+        </p>
+        {counts.length > 0 && (
+          <button
+            onClick={() => setClosed(anyOpen ? counts.map(x => x.child.id) : [])}
+            className="shrink-0 whitespace-nowrap rounded-xl border border-slate-300 px-4 py-1.5 text-sm font-semibold text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+          >
+            {anyOpen ? t('massCollapseAll') : t('massExpandAll')}
+          </button>
+        )}
+      </div>
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+        {counts.map((x, i) => {
+          const open = !closed.includes(x.child.id)
+          const mine = all.filter(d => d.childId === x.child.id)
+          return (
+            <div key={x.child.id} className="border-t border-slate-200 first:border-t-0 dark:border-slate-800">
+              <button type="button" onClick={() => toggle(x.child.id)} aria-expanded={open} className={`flex w-full items-center gap-1 py-2 pe-3 ps-1 text-start hover:bg-slate-50 dark:hover:bg-slate-800/60 ${i % 2 ? stripe : ''}`}>
+                <ChevronDownIcon className={`mx-1.5 size-4 shrink-0 text-slate-500 transition-transform ${open ? '' : 'ltr:-rotate-90 rtl:rotate-90'}`} />
+                <Num n={i + 1} />
+                <span className="min-w-0 flex-1">
+                  <span className="font-semibold">{x.child.name}</span>
+                  {x.cls && <span className={`ms-2 inline-block rounded-full px-2 py-px align-middle text-xs font-semibold ${classColor(classes, x.cls.id)?.fill ?? 'bg-slate-100 dark:bg-slate-800'}`}>{x.cls.name}</span>}
+                </span>
+                <span dir="ltr" title={t('massCount')} className="grid min-w-8 shrink-0 place-items-center rounded-full bg-indigo-600 px-2 py-0.5 text-sm font-bold text-white">
+                  {x.count}
+                </span>
+              </button>
+              {open && (
+                <ul className="space-y-1 border-t border-slate-100 py-2 pe-3 ps-14 text-sm dark:border-slate-800">
+                  {mine.map((d, j) => (
+                    <li key={j} className="flex gap-2">
+                      <span aria-hidden className="mt-2 size-1.5 shrink-0 rounded-full bg-indigo-400" />
+                      <span className="min-w-0">
+                        <span className="font-semibold">{d.service}</span>
+                        {d.group && <span className="ms-2 text-xs text-slate-500">{d.group}</span>}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )
+        })}
       </div>
     </div>
   )
@@ -344,6 +369,7 @@ export function MassPage({ id }: { id: string }) {
   const { online } = useStore()
   const { masses, classes, children, loaded, groups } = useMass()
   const [exporting, setExporting] = useState(false)
+  const [menu, setMenu] = useState(false)
   const [rows, setRows] = useState<Record<string, MassAssignment> | null>(null)
   const [error, setError] = useState('')
   // جدول (the sheet) or كروت (cards): remembered on this device
@@ -548,16 +574,10 @@ export function MassPage({ id }: { id: string }) {
       const { exportMass } = await import('../lib/exportMass')
       await exportMass({ ...sheetData(), labels: headings() })
     })
-  const exportImage = () =>
-    run(async () => {
-      const { massImage } = await import('../lib/massShare')
-      await massImage(sheetData(), headings())
-    })
+  const exportImage = () => run(() => massImage(sheetData(), headings()))
 
-  // نص: the WhatsApp-formatted text goes to the clipboard at once; if that is blocked, the share sheet
-  async function copyText() {
-    const { massText } = await import('../lib/massShare')
-    const text = massText(sheetData(), t('massAltar'))
+  // a text (the whole schedule, or one class for its servant) goes to the clipboard at once; if that is blocked, the share sheet
+  async function sendText(text: string) {
     try {
       await navigator.clipboard.writeText(text)
       toast(t('massTextCopied'))
@@ -570,6 +590,15 @@ export function MassPage({ id }: { id: string }) {
       }
     }
   }
+  /** A choice in the export menu: the menu shuts, then it runs. */
+  const pickOut = (act: () => unknown) => {
+    setMenu(false)
+    act()
+  }
+  // the classes with a line in this mass (a servant picked, or a child of theirs), in the classes' order
+  const used = new Set(duties({ groups, rows, children }, '').map(x => x.classId))
+  const servantClasses = classes.filter(c => used.has(c.id))
+  const menuItem = 'flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-start font-semibold hover:bg-slate-100 dark:hover:bg-slate-800'
 
   const toggle = (on: boolean) =>
     `min-w-0 rounded-md px-4 py-1.5 ${on ? 'bg-white text-indigo-700 shadow-sm dark:bg-slate-700 dark:text-indigo-300' : 'text-slate-600 dark:text-slate-300'}`
@@ -606,20 +635,47 @@ export function MassPage({ id }: { id: string }) {
         </div>
       </div>
 
-      {/* the ways out, styled like the export page's buttons: Excel, a picture, the text — one row of three */}
-      <div className="grid grid-cols-3 gap-2 sm:flex">
-        <button onClick={exportExcel} disabled={exporting} className={`${outBtn} bg-emerald-600 hover:bg-emerald-700`}>
-          <SheetIcon className="size-5 shrink-0" />
-          <span className="truncate">Excel</span>
+      {/* تصدير: one button; its menu holds Excel, a picture, the text, and a text per class for its servant */}
+      <div className="relative">
+        <button onClick={() => setMenu(m => !m)} disabled={exporting} aria-expanded={menu} aria-haspopup="menu" className={`${outBtn} w-full bg-indigo-600 hover:bg-indigo-700 sm:w-auto`}>
+          <DownloadIcon className="size-5 shrink-0" />
+          <span>{t('massExportMenu')}</span>
+          <ChevronDownIcon className={`size-4 shrink-0 transition-transform ${menu ? 'rotate-180' : ''}`} />
         </button>
-        <button onClick={exportImage} disabled={exporting} className={`${outBtn} bg-sky-600 hover:bg-sky-700`}>
-          <ImageIcon className="size-5 shrink-0" />
-          <span className="truncate">{t('massImage')}</span>
-        </button>
-        <button onClick={copyText} className={`${outBtn} bg-indigo-600 hover:bg-indigo-700`}>
-          <CopyIcon className="size-5 shrink-0" />
-          <span className="truncate">{t('massText')}</span>
-        </button>
+        {menu && (
+          <>
+            <div className="fixed inset-0 z-30" onClick={() => setMenu(false)} />
+            <div role="menu" className="absolute inset-x-0 top-full z-40 mt-2 max-h-[70vh] overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl sm:inset-x-auto sm:inset-s-0 sm:w-80 dark:border-slate-700 dark:bg-slate-900">
+              {(
+                [
+                  [exportExcel, 'Excel', SheetIcon, 'text-emerald-600'],
+                  [exportImage, t('massImage'), ImageIcon, 'text-sky-600'],
+                  [() => sendText(massText(sheetData(), t('massAltar'))), t('massText'), CopyIcon, 'text-indigo-600'],
+                ] as const
+              ).map(([act, label, Icon, color]) => (
+                <button key={label} role="menuitem" onClick={() => pickOut(act)} className={menuItem}>
+                  <Icon className={`size-5 shrink-0 ${color}`} />
+                  {label}
+                </button>
+              ))}
+              <div className="mx-2 mt-1.5 border-t border-slate-200 pt-2 dark:border-slate-700">
+                <div className="flex items-center gap-2 text-sm font-bold">
+                  <WhatsAppIcon className="size-4 shrink-0 text-emerald-500" />
+                  {t('massForServant')}
+                </div>
+                <p className="text-xs text-slate-500">{t('massForServantHelp')}</p>
+              </div>
+              {servantClasses.length === 0 && <p className="px-3 py-2 text-sm text-slate-500">{t('massNoServantsYet')}</p>}
+              {servantClasses.map(c => (
+                <button key={c.id} role="menuitem" onClick={() => pickOut(() => sendText(servantText(sheetData(), c.id, { altarDuty: t('massAltarDuty'), noChild: t('massNoChildYet') })))} className={menuItem}>
+                  <span aria-hidden className={`size-3 shrink-0 rounded-full ${classColor(classes, c.id)?.dot ?? 'bg-slate-300'}`} />
+                  <span className="min-w-0 flex-1 truncate">{c.name}</span>
+                  <CopyIcon className="size-4 shrink-0 text-slate-400" />
+                </button>
+              ))}
+            </div>
+          </>
+        )}
       </div>
 
       {view === 'counts' ? (

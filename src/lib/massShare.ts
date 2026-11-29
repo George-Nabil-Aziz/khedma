@@ -122,3 +122,43 @@ export async function massImage(d: MassSheetData, labels: { servant: string; ser
     host.remove()
   }
 }
+
+// ---- who does what ----------------------------------------------------------------------------
+
+/** One line of the schedule with someone picked: the service, its group, and who. */
+export type Duty = { service: string; group: string; classId: string | null; childId: string | null }
+
+/**
+ * Every line with a servant or a child picked, in the schedule's order, the altar last. A service
+ * name used in more than one group carries its group's title, so the two can be told apart.
+ */
+export function duties(d: Pick<MassSheetData, 'groups' | 'rows' | 'children'>, altarDuty: string): Duty[] {
+  const out: Duty[] = []
+  const add = (service: string, group: string, key: string) => {
+    const a = d.rows[key]
+    if (!a?.class_id && !a?.child_id) return
+    const childClass = d.children.find(c => c.id === a.child_id)?.class_id ?? null
+    out.push({ service, group, classId: a.class_id ?? childClass, childId: a.child_id })
+  }
+  for (const g of d.groups) for (const it of g.items) for (const slot of slotsOf(it)) add(serviceName(it, slot), g.title, `${it.key}#${slot}`)
+  for (let slot = 1; slot <= altarLast(d.rows); slot++) add(altarDuty, '', `${ALTAR}#${slot}`)
+  const seen = new Map<string, Set<string>>()
+  for (const x of out) seen.set(x.service, (seen.get(x.service) ?? new Set()).add(x.group))
+  return out.map(x => ((seen.get(x.service)?.size ?? 0) > 1 && x.group ? { ...x, service: `${x.service} (${oneLine(x.group)})` } : x))
+}
+
+/**
+ * For the servant of one class: each of its children and what they do, in WhatsApp formatting,
+ * then the lines of the class that have no child yet.
+ */
+export function servantText(d: MassSheetData, classId: string, words: { altarDuty: string; noChild: string }): string {
+  const mine = duties(d, words.altarDuty).filter(x => x.classId === classId)
+  const cls = d.classes.find(c => c.id === classId)
+  const out = [`*القداس - ${d.dateText} - ${d.copticText}*`, `*${cls?.name ?? ''}*`]
+  for (const child of d.children.filter(c => mine.some(x => x.childId === c.id))) {
+    out.push('', `*${child.name}*`, ...mine.filter(x => x.childId === child.id).map(x => `- ${x.service}`))
+  }
+  const open = mine.filter(x => !x.childId)
+  if (open.length) out.push('', `*${words.noChild}*`, ...open.map(x => `- ${x.service}`))
+  return out.join('\n')
+}

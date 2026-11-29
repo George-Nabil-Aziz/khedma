@@ -844,6 +844,12 @@ const dict = {
   massOtherColor: { ar: "لون تاني", en: "Another colour" },
   massCopyFailed: { ar: "ماتنسخش", en: "Could not copy" },
   massTextCopied: { ar: "اتنسخ النص ✓", en: "Text copied ✓" },
+  massExportMenu: { ar: "تصدير", en: "Export" },
+  massForServant: { ar: "للخادم (فصل فصل)", en: "For a servant (by class)" },
+  massForServantHelp: { ar: "كل ولد فى الفصل وهيعمل ايه", en: "Each child of the class and what they do" },
+  massNoServantsYet: { ar: "لسه مفيش فصول متختارة فى القداس ده", en: "No classes picked in this mass yet" },
+  massAltarDuty: { ar: "يقف على المذبح", en: "Stands at the altar" },
+  massNoChildYet: { ar: "لسه من غير ولد", en: "No child yet" },
 } satisfies Record<string, Record<Lang, string>>;
 
 export type TKey = keyof typeof dict;
