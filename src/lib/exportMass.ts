@@ -25,7 +25,7 @@ function style(cell: ExcelJS.Cell, opts: { bold?: boolean; fill?: string; color?
 export async function exportMass(d: MassExport) {
   const wb = new ExcelJS.Workbook()
   const ws = wb.addWorksheet('القداس', { views: [{ rightToLeft: true }] })
-  ws.columns = [{ width: 30 }, { width: 25 }, { width: 30 }] // A is the right-most column: الخادم
+  ws.columns = [{ width: 30 }, { width: 25 }, { width: 45 }] // A is the right-most column: الخادم
   const head = ws.addRow([d.labels.servant, d.labels.served, d.labels.service])
   head.height = 26
   head.eachCell(c => style(c, { bold: true, fill: '000000', color: 'FFFFFFFF', center: true }))
