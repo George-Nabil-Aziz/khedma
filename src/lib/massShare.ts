@@ -169,7 +169,7 @@ export function servantText(d: MassSheetData, classId: string, words: { altarDut
   const cls = d.classes.find(c => c.id === classId)
   // whoever reads (القراءات) gets the Coptic date of the mass beside the service
   const readingsTitles = new Set(d.groups.filter(g => g.key === 'readings' || g.kind === 'readings').map(g => g.title))
-  const line = (x: { service: string; group: string }) => `- ${x.service}${readingsTitles.has(x.group) ? ` (${d.copticText})` : ''}`
+  const line = (x: { service: string; group: string }) => `- ${x.service}${readingsTitles.has(x.group) && !/دورة|اوشية|أوشية|انصوفيا/.test(x.service) ?` (${d.copticText})` : ''}`
   const out = [`*القداس*`, `*${d.dateText}*`, `*${d.copticText}*`, `*${cls?.name ?? ''}*`]
   for (const child of d.children.filter(c => mine.some(x => x.childId === c.id))) {
     out.push('', `*${child.name}*`, ...mine.filter(x => x.childId === child.id).map(line))
