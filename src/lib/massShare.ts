@@ -45,7 +45,7 @@ const whoOf = ({ cls, child }: Pick<ReturnType<typeof pick>, 'cls' | 'child'>) =
 
 /** WhatsApp formatting: *bold* titles, "- service: child (class)", «—» for an empty line. */
 export function massText(d: MassSheetData, altarTitle: string): string {
-  const out = [`*القداس - ${d.dateText} - ${d.copticText}*`]
+  const out = [`*القداس*`, `*${d.dateText}*`, `*${d.copticText}*`]
   for (const g of d.groups) {
     out.push('', `*${g.title}*`)
     for (const it of g.items) {
@@ -167,7 +167,7 @@ export function duties(d: Pick<MassSheetData, 'groups' | 'rows' | 'children'>, a
 export function servantText(d: MassSheetData, classId: string, words: { altarDuty: string; noChild: string }): string {
   const mine = duties(d, words.altarDuty).filter(x => x.classId === classId)
   const cls = d.classes.find(c => c.id === classId)
-  const out = [`*القداس - ${d.dateText} - ${d.copticText}*`, `*${cls?.name ?? ''}*`]
+  const out = [`*القداس*`, `*${d.dateText}*`, `*${d.copticText}*`, `*${cls?.name ?? ''}*`]
   for (const child of d.children.filter(c => mine.some(x => x.childId === c.id))) {
     out.push('', `*${child.name}*`, ...mine.filter(x => x.childId === child.id).map(x => `- ${x.service}`))
   }
