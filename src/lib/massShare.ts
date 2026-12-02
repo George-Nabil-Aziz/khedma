@@ -167,11 +167,14 @@ export function duties(d: Pick<MassSheetData, 'groups' | 'rows' | 'children'>, a
 export function servantText(d: MassSheetData, classId: string, words: { altarDuty: string; noChild: string }): string {
   const mine = duties(d, words.altarDuty).filter(x => x.classId === classId)
   const cls = d.classes.find(c => c.id === classId)
+  // whoever reads (القراءات) gets the Coptic date of the mass beside the service
+  const readingsTitles = new Set(d.groups.filter(g => g.key === 'readings' || g.kind === 'readings').map(g => g.title))
+  const line = (x: { service: string; group: string }) => `- ${x.service}${readingsTitles.has(x.group) ? ` (${d.copticText})` : ''}`
   const out = [`*القداس*`, `*${d.dateText}*`, `*${d.copticText}*`, `*${cls?.name ?? ''}*`]
   for (const child of d.children.filter(c => mine.some(x => x.childId === c.id))) {
-    out.push('', `*${child.name}*`, ...mine.filter(x => x.childId === child.id).map(x => `- ${x.service}`))
+    out.push('', `*${child.name}*`, ...mine.filter(x => x.childId === child.id).map(line))
   }
   const open = mine.filter(x => !x.childId)
-  if (open.length) out.push('', `*${words.noChild}*`, ...open.map(x => `- ${x.service}`))
+  if (open.length) out.push('', `*${words.noChild}*`, ...open.map(line))
   return out.join('\n')
 }
