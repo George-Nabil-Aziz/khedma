@@ -29,6 +29,7 @@ import {
   type MassItem,
   ALTAR,
   ALTAR_FILL,
+  altarHolders,
   altarLast,
   createMass,
   deleteChild,
@@ -560,22 +561,32 @@ export function MassPage({ id }: { id: string }) {
       <table className="w-full border-collapse text-start">
         <thead>
           <tr>
-            <th colSpan={2} style={{ backgroundColor: `#${ALTAR_FILL}` }} className="border border-slate-200 px-3 py-2 text-center text-sm font-bold text-slate-900 dark:border-slate-700">
+            <th colSpan={3} style={{ backgroundColor: `#${ALTAR_FILL}` }} className="border border-slate-200 px-3 py-2 text-center text-sm font-bold text-slate-900 dark:border-slate-700">
               {t('massAltar')}
             </th>
           </tr>
           <tr className="bg-slate-100 text-sm dark:bg-slate-800">
-            <th className="w-1/2 border border-slate-200 px-3 py-2 text-start font-bold dark:border-slate-700">{t('massServant')}</th>
-            <th className="border border-slate-200 px-3 py-2 text-start font-bold dark:border-slate-700">{t('massServed')}</th>
+            <th className="w-[36%] border border-slate-200 px-3 py-2 text-start font-bold dark:border-slate-700">{t('massServant')}</th>
+            <th className="w-[30%] border border-slate-200 px-3 py-2 text-start font-bold dark:border-slate-700">{t('massServed')}</th>
+            <th className="border border-slate-200 px-3 py-2 text-start font-bold dark:border-slate-700">{t('massService')}</th>
           </tr>
         </thead>
         <tbody>
+          {/* القارورة، ابريق المياه، الشورية: filled by themselves from the schedule above */}
+          {altarHolders(groups, rows, children).map((h, i) => (
+            <tr key={`h${i}`} className="bg-slate-50 dark:bg-slate-800/50">
+              <td className={`border border-slate-200 px-3 py-2 dark:border-slate-700 ${classColor(classes, h.classId)?.fill ?? ''}`}>{classes.find(c => c.id === h.classId)?.name}</td>
+              <td className="border border-slate-200 px-3 py-2 dark:border-slate-700">{children.find(c => c.id === h.childId)?.name}</td>
+              <td className="border border-slate-200 px-3 py-2 font-semibold dark:border-slate-700">{h.service}</td>
+            </tr>
+          ))}
           {altarLines.map(slot => {
             const [servant, child] = pickers(ALTAR, slot)
             return (
               <tr key={slot} className={slot % 2 ? '' : stripe}>
                 <td className={`border border-slate-200 p-1.5 dark:border-slate-700 ${classColor(classes, rows[keyOf(ALTAR, slot)]?.class_id)?.fill ?? ''}`}>{servant}</td>
                 <td className="border border-slate-200 p-1.5 dark:border-slate-700">{child}</td>
+                <td className="border border-slate-200 dark:border-slate-700" />
               </tr>
             )
           })}

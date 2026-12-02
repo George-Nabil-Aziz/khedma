@@ -1,6 +1,6 @@
 // القداس → what leaves the app besides Excel: a picture of the schedule and a WhatsApp text.
 import { download } from './exportFile'
-import { ALTAR, ALTAR_FILL, altarLast, classColor, groupFill, slotCount, slotsOf, slotText, type MassAssignment, type MassChild, type MassClass, type MassGroup, type MassItem } from './mass'
+import { ALTAR, ALTAR_FILL, altarHolders, altarLast, classColor, groupFill, slotCount, slotsOf, slotText, type MassAssignment, type MassChild, type MassClass, type MassGroup, type MassItem } from './mass'
 export { slotsOf }
 /** One mass, ready to be drawn or written. */
 export type MassSheetData = {
@@ -27,12 +27,19 @@ function pick(d: MassSheetData, it: Pick<MassItem, 'key'>, slot: number) {
 
 /** الولاد اللى هتقف على المذبح, up to the last one picked: [servant class, child] per line. */
 export function altarRows(d: MassSheetData) {
-  return Array.from({ length: altarLast(d.rows) }, (_, i) => pick(d, { key: ALTAR }, i + 1))
+  // the three fixed rows (القارورة, ابريق المياه, الشورية) first, then the lines picked by hand
+  const fixed = altarHolders(d.groups, d.rows, d.children).map(h => ({
+    service: h.service,
+    cls: d.classes.find(c => c.id === h.classId),
+    child: d.children.find(c => c.id === h.childId),
+  }))
+  const own = Array.from({ length: altarLast(d.rows) }, (_, i) => ({ service: '', ...pick(d, { key: ALTAR }, i + 1) }))
+  return [...fixed, ...own]
 }
 export { ALTAR_FILL }
 
 /** "child (class)", the class alone, or «—». */
-const whoOf = ({ cls, child }: ReturnType<typeof pick>) => (child ? `${child.name}${cls ? ` (${cls.name})` : ''}` : cls ? cls.name : '—')
+const whoOf = ({ cls, child }: Pick<ReturnType<typeof pick>, 'cls' | 'child'>) => (child ? `${child.name}${cls ? ` (${cls.name})` : ''}` : cls ? cls.name : '—')
 
 // ---- WhatsApp text ----------------------------------------------------------------------------
 
@@ -47,8 +54,7 @@ export function massText(d: MassSheetData, altarTitle: string): string {
       }
     }
   }
-  const altar = altarRows(d)
-  if (altar.length) out.push('', `*${altarTitle}*`, ...altar.map(p => `- ${whoOf(p)}`))
+  out.push('', `*${altarTitle}*`, ...altarRows(d).map(p => `- ${p.service ? `${p.service}: ` : ''}${whoOf(p)}`))
   return out.join('\n')
 }
 
@@ -85,22 +91,20 @@ export async function massImage(d: MassSheetData, labels: { servant: string; ser
     .join('')
 
   // الولاد اللى هتقف على المذبح: a table of its own below, الخادم and المخدوم only
-  const altar = altarRows(d)
-  const altarHtml = altar.length
-    ? `
+  const altarHtml = `
     <table style="width:100%;border-collapse:collapse;table-layout:fixed;margin-top:16px;">
+      <colgroup><col style="width:36%"><col style="width:28%"><col style="width:36%"></colgroup>
       <thead>
-        <tr><td colspan="2" style="${cell}background:#${ALTAR_FILL};text-align:center;font-weight:700;">${esc(labels.altar)}</td></tr>
-        <tr>${[labels.servant, labels.served].map(h => `<td style="${cell}background:#000;color:#fff;font-weight:700;text-align:center;">${esc(h)}</td>`).join('')}</tr>
+        <tr><td colspan="3" style="${cell}background:#${ALTAR_FILL};text-align:center;font-weight:700;">${esc(labels.altar)}</td></tr>
+        <tr>${[labels.servant, labels.served, labels.service].map(h => `<td style="${cell}background:#000;color:#fff;font-weight:700;text-align:center;">${esc(h)}</td>`).join('')}</tr>
       </thead>
-      <tbody>${altar
-        .map(({ cls, child }) => {
+      <tbody>${altarRows(d)
+        .map(({ cls, child, service }) => {
           const tint = classColor(d.classes, cls?.id)?.hex
-          return `<tr><td style="${cell}${tint ? `background:#${tint};` : ''}">${esc(cls?.name)}</td><td style="${cell}">${esc(child?.name)}</td></tr>`
+          return `<tr><td style="${cell}${tint ? `background:#${tint};` : ''}">${esc(cls?.name)}</td><td style="${cell}">${esc(child?.name)}</td><td style="${cell}font-weight:600;">${esc(service)}</td></tr>`
         })
         .join('')}</tbody>
     </table>`
-    : ''
 
   const host = document.createElement('div')
   host.setAttribute('dir', 'rtl')

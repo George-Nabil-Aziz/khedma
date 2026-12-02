@@ -32,6 +32,36 @@ export const ALTAR_FILL = 'B6D7A8'
 export const altarLast = (rows: Record<string, MassAssignment>) =>
   Math.max(0, ...Object.values(rows).filter(a => a.service_key === ALTAR && (a.class_id || a.child_id)).map(a => a.slot))
 
+/** A fixed top row of the altar table: whoever is picked for these services in the schedule shows up here by itself. */
+export type AltarHolder = { service: string; classId: string | null; childId: string | null }
+const HOLD_ROWS: { label: string; itemKey?: string; groupKey?: string }[] = [
+  { label: 'القارورة', itemKey: 'qarura' },
+  { label: 'ابريق المياه', itemKey: 'water_jug' },
+  { label: 'الشورية', groupKey: 'incense' },
+]
+/**
+ * The first rows of the altar table: القارورة, ابريق المياه, الشورية — each with everyone picked for it
+ * in the schedule (one row per different person; one empty row when nobody is). الشورية takes every
+ * service of its group.
+ */
+export function altarHolders(groups: MassGroup[], rows: Record<string, MassAssignment>, children: { id: string; class_id: string }[]): AltarHolder[] {
+  return HOLD_ROWS.flatMap(h => {
+    const keys = groups.flatMap(g => (h.groupKey ? (g.key === h.groupKey ? g.items : []) : g.items.filter(i => i.key === h.itemKey))).flatMap(it => slotsOf(it).map(s => `${it.key}#${s}`))
+    const seen = new Set<string>()
+    const people: AltarHolder[] = []
+    for (const k of keys) {
+      const a = rows[k]
+      if (!a || (!a.class_id && !a.child_id)) continue
+      const classId = a.class_id ?? children.find(c => c.id === a.child_id)?.class_id ?? null
+      const id = `${a.child_id ?? ''}|${classId ?? ''}`
+      if (seen.has(id)) continue
+      seen.add(id)
+      people.push({ service: h.label, classId, childId: a.child_id })
+    }
+    return people.length ? people : [{ service: h.label, classId: null, childId: null }]
+  })
+}
+
 /** The most lines one service can have (the database allows the same, 042). */
 export const MAX_SLOTS = 10
 /** How many lines a service has. */
