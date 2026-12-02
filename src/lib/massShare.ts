@@ -146,6 +146,15 @@ export function duties(d: Pick<MassSheetData, 'groups' | 'rows' | 'children'>, a
   }
   for (const g of d.groups) for (const it of g.items) for (const slot of slotsOf(it)) add(serviceName(it, slot), g.title, `${it.key}#${slot}`, it.long)
   for (let slot = 1; slot <= altarLast(d.rows); slot++) add(altarDuty, '', `${ALTAR}#${slot}`)
+  // whoever holds القارورة / ابريق المياه / الشورية also stands at the altar (once each)
+  const has = new Set(out.filter(x => x.service === altarDuty).map(x => `${x.childId ?? ''}|${x.classId ?? ''}`))
+  for (const h of altarHolders(d.groups, d.rows, d.children)) {
+    if (!h.classId && !h.childId) continue
+    const id = `${h.childId ?? ''}|${h.classId ?? ''}`
+    if (has.has(id)) continue
+    has.add(id)
+    out.push({ service: altarDuty, group: '', classId: h.classId, childId: h.childId })
+  }
   const seen = new Map<string, Set<string>>()
   for (const x of out) seen.set(x.service, (seen.get(x.service) ?? new Set()).add(x.group))
   return out.map(x => ((seen.get(x.service)?.size ?? 0) > 1 && x.group ? { ...x, service: `${x.service} (${oneLine(x.group)})` } : x))

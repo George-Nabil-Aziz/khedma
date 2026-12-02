@@ -104,6 +104,8 @@ function CountsTable({ rows }: { rows: Record<string, MassAssignment> }) {
   const entries =
     by === 'children'
       ? massCounts(rows, children, classes).map(x => ({ id: x.child.id, name: x.child.name, cls: x.cls, count: x.count, mine: all.filter(d => d.childId === x.child.id) }))
+          .map(x => ({ ...x, count: x.mine.length }))
+          .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'ar'))
       : classes
           .map(c => ({ id: c.id, name: c.name, cls: undefined as MassClass | undefined, dot: c.id, mine: all.filter(d => d.classId === c.id) }))
           .filter(x => x.mine.length)
