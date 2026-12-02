@@ -400,6 +400,7 @@ export function MassPage({ id }: { id: string }) {
   const { masses, classes, children, loaded, groups } = useMass()
   const [exporting, setExporting] = useState(false)
   const [menu, setMenu] = useState(false)
+  const [q, setQ] = useState('') // search by a child's name: only the lines of the children matching it show
   const [rows, setRows] = useState<Record<string, MassAssignment> | null>(null)
   const [error, setError] = useState('')
   // جدول (the sheet) or كروت (cards): remembered on this device
@@ -426,8 +427,19 @@ export function MassPage({ id }: { id: string }) {
   if (!loaded || !rows) return <Loading />
   if (!mass) return <p className="py-10 text-center text-slate-500">{t('massNotFound')}</p>
 
-  // الولاد اللى هتقف على المذبح: the lines picked so far and one empty one to add the next
-  const altarLines = Array.from({ length: Math.min(MAX_SLOTS, altarLast(rows) + 1) }, (_, i) => i + 1)
+  // search: letters that are spelled in more than one way count the same
+  const fold = (x: string) => x.replace(/[ً-ٟـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').toLowerCase().trim()
+  const needle = fold(q)
+  /** Whether the line shows: always without a search, else when its child's name has the search in it. */
+  const hit = (service: string, slot: number) => {
+    if (!needle) return true
+    const name = children.find(c => c.id === rows[keyOf(service, slot)]?.child_id)?.name
+    return !!name && fold(name).includes(needle)
+  }
+  const hitChild = (id: string | null) => fold(children.find(c => c.id === id)?.name ?? '').includes(needle)
+
+  // الولاد اللى هتقف على المذبح: the lines picked so far and one empty one to add the next (only the matching ones while searching)
+  const altarLines = Array.from({ length: Math.min(MAX_SLOTS, altarLast(rows) + (needle ? 0 : 1)) }, (_, i) => i + 1).filter(slot => hit(ALTAR, slot))
 
   /** Pick a class (child cleared) or a child; shown at once, saved to Supabase, undone if it fails. */
   async function change(service: string, slot: number, patch: { class_id: string | null; child_id: string | null }) {
@@ -529,7 +541,7 @@ export function MassPage({ id }: { id: string }) {
           </tr>
         </thead>
         <tbody>
-          {groups.map(g => (
+          {groups.filter(g => g.items.some(it => slotsOf(it).some(sl => hit(it.key, sl)))).map(g => (
             <Fragment key={g.key}>
               <tr>
                 <th colSpan={3} style={groupBar(g).style} className="border border-slate-200 px-3 py-2 text-center text-sm font-bold text-slate-900 dark:border-slate-700">
@@ -537,7 +549,7 @@ export function MassPage({ id }: { id: string }) {
                 </th>
               </tr>
               {g.items.flatMap((it, ii) =>
-                slotsOf(it).map(slot => {
+                slotsOf(it).filter(slot => hit(it.key, slot)).map(slot => {
                   const [servant, child] = pickers(it.key, slot)
                   return (
                     <tr key={keyOf(it.key, slot)} className={ii % 2 ? stripe : ''}>
@@ -573,7 +585,7 @@ export function MassPage({ id }: { id: string }) {
         </thead>
         <tbody>
           {/* القارورة، ابريق المياه، الشورية: filled by themselves from the schedule above */}
-          {altarHolders(groups, rows, children).map((h, i) => (
+          {altarHolders(groups, rows, children).filter(h => !needle || hitChild(h.childId)).map((h, i) => (
             <tr key={`h${i}`} className="bg-slate-50 dark:bg-slate-800/50">
               <td className={`border border-slate-200 px-3 py-2 dark:border-slate-700 ${classColor(classes, h.classId)?.fill ?? ''}`}>{classes.find(c => c.id === h.classId)?.name}</td>
               <td className="border border-slate-200 px-3 py-2 dark:border-slate-700">{children.find(c => c.id === h.childId)?.name}</td>
@@ -676,7 +688,8 @@ export function MassPage({ id }: { id: string }) {
       </div>
 
       {/* تصدير: one button; its menu holds Excel, a picture, the text, and a text per class for its servant */}
-      <div className="relative">
+      <div className="flex flex-wrap items-center gap-2">
+      <div className="relative max-sm:w-full">
         <button onClick={() => setMenu(m => !m)} disabled={exporting} aria-expanded={menu} aria-haspopup="menu" className={`${outBtn} w-full bg-indigo-600 hover:bg-indigo-700 sm:w-auto`}>
           <DownloadIcon className="size-5 shrink-0" />
           <span>{t('massExportMenu')}</span>
@@ -717,6 +730,18 @@ export function MassPage({ id }: { id: string }) {
           </>
         )}
       </div>
+      {/* بحث بسيط باسم الولد: يظهر بس اللى اسمه فيه الكلام ده */}
+      {view !== 'counts' && (
+        <input
+          type="search"
+          value={q}
+          onChange={e => setQ(e.target.value)}
+          placeholder={t('searchName')}
+          aria-label={t('searchName')}
+          className="min-w-40 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 sm:max-w-xs dark:border-slate-700 dark:bg-slate-900"
+        />
+      )}
+      </div>
 
       {view === 'counts' ? (
         <CountsTable rows={rows} />
@@ -734,10 +759,10 @@ export function MassPage({ id }: { id: string }) {
             <span>{t('massService')}</span>
           </div>
 
-          {groups.map(g => (
+          {groups.filter(g => g.items.some(it => slotsOf(it).some(sl => hit(it.key, sl)))).map(g => (
             <section key={g.key} className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
               <h3 style={groupBar(g).style} className="px-3 py-2 text-sm font-bold text-slate-900">{g.title}</h3>
-              {g.items.flatMap((it, ii) => slotsOf(it).map(slot => line(it, slot, ii % 2 === 1)))}
+              {g.items.flatMap((it, ii) => slotsOf(it).filter(slot => hit(it.key, slot)).map(slot => line(it, slot, ii % 2 === 1)))}
             </section>
           ))}
           {altar}
