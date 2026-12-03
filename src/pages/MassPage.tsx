@@ -523,7 +523,7 @@ export function MassPage({ id }: { id: string }) {
     const service = it.key
     const [servant, child] = pickers(service, slot)
     return (
-      <div key={keyOf(service, slot)} className={`grid gap-2 border-t border-slate-100 p-3 first:border-t-0 dark:border-slate-800 sm:grid-cols-3 sm:items-center ${it.long ? longBox : odd ? stripe : ''}`}>
+      <div key={keyOf(service, slot)} className={`grid gap-2 border-t border-slate-300 p-3 first:border-t-0 dark:border-slate-600 sm:grid-cols-3 sm:items-center ${it.long ? longBox : odd ? stripe : ''}`}>
         {servant}
         {child}
         <span className="font-semibold max-sm:order-first">{slotLabel(it, slot)}</span>
@@ -569,10 +569,34 @@ export function MassPage({ id }: { id: string }) {
     </div>
   )
 
-  // الولاد اللى هتقف على المذبح: a table of its own — الخادم and المخدوم only, the same in both views
+  // الولاد اللى هتقف على المذبح — كروت: a card like the others, a row per line
+  const altarHolderList = altarHolders(groups, rows, children).filter(h => !needle || hitChild(h.childId))
+  const altarCards = (
+    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+      <h3 style={{ backgroundColor: `#${ALTAR_FILL}` }} className="px-3 py-2 text-sm font-bold text-slate-900">{t('massAltar')}</h3>
+      {altarHolderList.map((h, i) => (
+        <div key={`h${i}`} className={`grid gap-2 border-t border-slate-300 p-3 first:border-t-0 sm:grid-cols-3 sm:items-center dark:border-slate-600 ${i % 2 ? stripe : ''}`}>
+          <span className={`rounded-lg px-3 py-2 ${classColor(classes, h.classId)?.fill ?? ''}`}>{classes.find(c => c.id === h.classId)?.name}</span>
+          <span className="px-3 py-2">{children.find(c => c.id === h.childId)?.name}</span>
+          <span className="font-semibold max-sm:order-first">{h.service}</span>
+        </div>
+      ))}
+      {altarLines.map((slot, j) => {
+        const [servant, child] = pickers(ALTAR, slot)
+        return (
+          <div key={slot} className={`grid gap-2 border-t border-slate-300 p-3 first:border-t-0 sm:grid-cols-3 sm:items-center dark:border-slate-600 ${(altarHolderList.length + j) % 2 ? stripe : ''}`}>
+            {servant}
+            {child}
+          </div>
+        )
+      })}
+    </section>
+  )
+
+  // الولاد اللى هتقف على المذبح — جدول: a table of its own, as wide as the sheet and scrolling with it
   const altar = (
-    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-      <table className="w-full border-collapse text-start">
+    <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+      <table className="w-full min-w-[760px] border-collapse text-start">
         <thead>
           <tr>
             <th colSpan={3} style={{ backgroundColor: `#${ALTAR_FILL}` }} className="border border-slate-200 px-3 py-2 text-center text-sm font-bold text-slate-900 dark:border-slate-700">
@@ -587,7 +611,7 @@ export function MassPage({ id }: { id: string }) {
         </thead>
         <tbody>
           {/* القارورة، ابريق المياه، الشورية: filled by themselves from the schedule above */}
-          {altarHolders(groups, rows, children).filter(h => !needle || hitChild(h.childId)).map((h, i) => (
+          {altarHolderList.map((h, i) => (
             <tr key={`h${i}`} className="bg-slate-50 dark:bg-slate-800/50">
               <td className={`border border-slate-200 px-3 py-2 dark:border-slate-700 ${classColor(classes, h.classId)?.fill ?? ''}`}>{classes.find(c => c.id === h.classId)?.name}</td>
               <td className="border border-slate-200 px-3 py-2 dark:border-slate-700">{children.find(c => c.id === h.childId)?.name}</td>
@@ -764,10 +788,10 @@ export function MassPage({ id }: { id: string }) {
           {groups.filter(g => g.items.some(it => slotsOf(it).some(sl => hit(it.key, sl)))).map(g => (
             <section key={g.key} className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
               <h3 style={groupBar(g).style} className="px-3 py-2 text-sm font-bold text-slate-900">{g.title}</h3>
-              {g.items.flatMap((it, ii) => slotsOf(it).filter(slot => hit(it.key, slot)).map(slot => line(it, slot, ii % 2 === 1)))}
+              {g.items.flatMap(it => slotsOf(it).filter(slot => hit(it.key, slot)).map(slot => [it, slot] as const)).map(([it, slot], i) => line(it, slot, i % 2 === 1))}
             </section>
           ))}
-          {altar}
+          {altarCards}
         </>
       )}
     </div>
