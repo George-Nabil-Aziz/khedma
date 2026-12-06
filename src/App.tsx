@@ -27,7 +27,7 @@ import { DaysPage } from './pages/DaysPage'
 import { MassChildrenPage, MassNamesPage, MassPage, MassServantsPage, MassServicesPage, MassesPage } from './pages/MassPage'
 import { MassKindsPage } from './pages/MassKindsPage'
 import { OutingDayPage, OutingsPage } from './pages/OutingsPage'
-import { OutingsImportPage, OutingsPeriodsPage, OutingsTagsPage } from './pages/OutingsTools'
+import { OutingsPeriodsPage, OutingsTagsPage } from './pages/OutingsTools'
 import { OutingsStatsPage } from './pages/OutingsStats'
 import { refreshMassAccess, useMassAccess } from './lib/mass'
 import { refreshOutingsAccess, useOutingsAccess } from './lib/outings'
@@ -123,7 +123,6 @@ function Routes({ email, userId, admin }: { email: string; userId: string; admin
   if (outings && route.name === 'outings-stats') return page('outings', <OutingsStatsPage admin={admin} />)
   if (admin && route.name === 'outings-tags') return page('outings', <OutingsTagsPage />)
   if (admin && route.name === 'outings-periods') return page('outings', <OutingsPeriodsPage />)
-  if (admin && route.name === 'outings-import') return page('outings', <OutingsImportPage />)
   if (mass && route.name === 'masses') return page('mass', <MassesPage />)
   if (mass && route.name === 'mass-services') return page('mass', <MassServicesPage />)
   if (mass && route.name === 'mass-names') return page('mass', <MassNamesPage />)

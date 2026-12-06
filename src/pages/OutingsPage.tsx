@@ -39,7 +39,7 @@ const CLAMP = 4 // lines shown on a card before "عرض الكل"
 // ---- shared: tabs, offline note, dates ---------------------------------------------------------
 
 /** The tabs of الخروجات; the admin-only ones are hidden from members. */
-export function OutingsTabs({ active, admin }: { active: 'list' | 'stats' | 'tags' | 'periods' | 'import'; admin: boolean }) {
+export function OutingsTabs({ active, admin }: { active: 'list' | 'stats' | 'tags' | 'periods'; admin: boolean }) {
   const { t } = useI18n()
   const tabs = [
     { on: active === 'list', label: t('outTabList'), path: '/outings' as const },
@@ -48,11 +48,10 @@ export function OutingsTabs({ active, admin }: { active: 'list' | 'stats' | 'tag
       ? [
           { on: active === 'tags', label: t('outTabTags'), path: '/outings-tags' as const },
           { on: active === 'periods', label: t('outTabPeriods'), path: '/outings-periods' as const },
-          { on: active === 'import', label: t('outTabImport'), path: '/outings-import' as const },
         ]
       : []),
   ]
-  return <TabBar cols={admin ? 5 : 2} tabs={tabs} />
+  return <TabBar cols={admin ? 4 : 2} tabs={tabs} />
 }
 
 export function OfflineNote() {
