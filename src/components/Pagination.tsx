@@ -29,6 +29,7 @@ export function Pagination({
   onPage,
   onSize,
   sizes = PAGE_SIZES,
+  hideSize = false,
 }: {
   page: number
   size: number
@@ -36,6 +37,8 @@ export function Pagination({
   onPage: (p: number) => void
   onSize: (n: number) => void
   sizes?: readonly number[]
+  /** Leave out the rows-per-page select (shown elsewhere). */
+  hideSize?: boolean
 }) {
   const { t } = useI18n()
   const pages = Math.max(1, Math.ceil(total / size))
@@ -53,7 +56,7 @@ export function Pagination({
 
   return (
     <div className="flex flex-wrap items-center gap-3 text-sm">
-      <label className="flex items-center gap-2 text-slate-500">
+      {!hideSize && <label className="flex items-center gap-2 text-slate-500">
         {t('rowsPerPage')}
         <select
           value={size}
@@ -66,7 +69,7 @@ export function Pagination({
             </option>
           ))}
         </select>
-      </label>
+      </label>}
 
       <span className="text-slate-500">{t('showingRange').replace('{from}', String(from)).replace('{to}', String(to)).replace('{total}', String(total))}</span>
 

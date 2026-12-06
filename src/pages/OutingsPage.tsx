@@ -34,7 +34,6 @@ export const secondary = 'rounded-lg border border-slate-300 px-4 py-2 font-semi
 export const card = 'rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900'
 const iconBtn = 'grid size-9 place-items-center rounded-lg hover:bg-slate-100 disabled:opacity-40 dark:hover:bg-slate-800'
 const PAGE_SIZES = [10, 20, 50, 100] as const
-const CLAMP = 4 // lines shown on a card before "عرض الكل"
 
 // ---- shared: tabs, offline note, dates ---------------------------------------------------------
 
@@ -220,8 +219,24 @@ export function OutingsPage({ admin }: { admin: boolean }) {
 
       {days.length > 0 && (
         <div className={`${card} space-y-3`}>
-          <div className="flex items-center gap-2">
-            <input dir="auto" type="search" value={f.q} onChange={e => update({ q: e.target.value })} placeholder={t('outSearch')} className={input} />
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="w-full sm:w-auto sm:min-w-0 sm:flex-1">
+              <input dir="auto" type="search" value={f.q} onChange={e => update({ q: e.target.value })} placeholder={t('outSearch')} className={input} />
+            </div>
+            <div className="flex w-full min-w-0 items-center justify-between gap-2 sm:contents">
+            <span className="min-w-0 truncate text-sm text-slate-500">{t('outResults').replace('{n}', String(shown.length))}</span>
+            <select
+              value={size}
+              onChange={e => (setSize(Number(e.target.value)), update({}))}
+              aria-label={t('rowsPerPage')}
+              className="ms-auto shrink-0 rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm font-semibold outline-none focus:border-indigo-500 sm:ms-0 dark:border-slate-700 dark:bg-slate-800"
+            >
+              {PAGE_SIZES.map(n => (
+                <option key={n} value={n}>
+                  {n} / {t('outPerPage')}
+                </option>
+              ))}
+            </select>
             <button
               type="button"
               onClick={() => setOpen(!open)}
@@ -232,6 +247,7 @@ export function OutingsPage({ admin }: { admin: boolean }) {
               {t('outFilter')}
               {activeCount > 0 && <span className="grid min-w-5 place-items-center rounded-full bg-indigo-600 px-1 text-xs text-white">{activeCount}</span>}
             </button>
+            </div>
           </div>
           {open && (
             <div className="space-y-2">
@@ -281,18 +297,18 @@ export function OutingsPage({ admin }: { admin: boolean }) {
               </select>
             )}
           </div>
-          <div className="grid grid-cols-2 gap-2">
-            <label className="flex items-center gap-2 text-sm text-slate-500">
-              {t('outFrom')}
-              <input type="date" dir="ltr" value={f.from} onChange={e => update({ from: e.target.value })} onClick={openPicker} className={sel} />
+          <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
+            <label className="flex min-w-0 items-center gap-2 text-sm text-slate-500">
+              <span className="shrink-0">{t('outFrom')}</span>
+              <input type="date" dir="ltr" value={f.from} onChange={e => update({ from: e.target.value })} onClick={openPicker} className={`${sel} min-w-0`} />
             </label>
-            <label className="flex items-center gap-2 text-sm text-slate-500">
-              {t('outTo')}
-              <input type="date" dir="ltr" value={f.to} onChange={e => update({ to: e.target.value })} onClick={openPicker} className={sel} />
+            <label className="flex min-w-0 items-center gap-2 text-sm text-slate-500">
+              <span className="shrink-0">{t('outTo')}</span>
+              <input type="date" dir="ltr" value={f.to} onChange={e => update({ to: e.target.value })} onClick={openPicker} className={`${sel} min-w-0`} />
             </label>
           </div>
-          <label className="flex items-center gap-2 text-sm text-slate-500">
-            {t('outSortBy')}
+          <label className="flex min-w-0 items-center gap-2 text-sm text-slate-500">
+            <span className="shrink-0">{t('outSortBy')}</span>
             <select value={f.sort} onChange={e => update({ sort: e.target.value as Sort })} className={sel} aria-label={t('outSort')}>
               <option value="newest">{t('outSortNewest')}</option>
               <option value="oldest">{t('outSortOldest')}</option>
@@ -302,20 +318,17 @@ export function OutingsPage({ admin }: { admin: boolean }) {
           </label>
             </div>
           )}
-          <div className="flex flex-wrap items-center gap-3 text-sm">
-            {open && (
-              <label className="flex items-center gap-2">
-                <input type="checkbox" checked={f.exp} onChange={e => update({ exp: e.target.checked })} className="size-4 accent-indigo-600" />
-                {t('outHasExpenses')}
-              </label>
-            )}
-            <span className="text-slate-500">{t('outResults').replace('{n}', String(shown.length))}</span>
-            {filtered && (
-              <button onClick={() => update({ ...NO_FILTERS })} className="ms-auto font-semibold text-indigo-600 hover:underline dark:text-indigo-300">
-                {t('outClearFilters')}
-              </button>
-            )}
-          </div>
+          {open && (
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={f.exp} onChange={e => update({ exp: e.target.checked })} className="size-4 accent-indigo-600" />
+              {t('outHasExpenses')}
+            </label>
+          )}
+          {filtered && (
+            <button onClick={() => update({ ...NO_FILTERS })} className="text-sm font-semibold text-indigo-600 hover:underline dark:text-indigo-300">
+              {t('outClearFilters')}
+            </button>
+          )}
         </div>
       )}
 
@@ -339,7 +352,7 @@ export function OutingsPage({ admin }: { admin: boolean }) {
         />
       ))}
 
-      {shown.length > 0 && <Pagination page={page} size={size} total={shown.length} onPage={p => update({ page: p })} onSize={n => (setSize(n), update({}))} sizes={PAGE_SIZES} />}
+      {shown.length > 0 && <Pagination page={page} size={size} total={shown.length} onPage={p => update({ page: p })} onSize={n => (setSize(n), update({}))} sizes={PAGE_SIZES} hideSize />}
     </div>
   )
 }
@@ -370,7 +383,6 @@ function DayCard({
   const { online } = useStore()
   const fmt = useDateFormat()
   const [editing, setEditing] = useState(false)
-  const [expanded, setExpanded] = useState(false)
 
   if (editing) return <DayForm initial={day} onDone={() => setEditing(false)} onCancel={() => setEditing(false)} />
 
@@ -382,8 +394,7 @@ function DayCard({
     else onDeleted?.()
   }
 
-  const all = full || expanded
-  const lines = all ? day.lines : day.lines.slice(0, CLAMP)
+  const lines = day.lines
   const total = totalOf(day)
 
   return (
@@ -428,11 +439,6 @@ function DayCard({
             </li>
           ))}
         </ul>
-      )}
-      {!full && day.lines.length > CLAMP && (
-        <button onClick={() => setExpanded(!expanded)} className="text-sm font-semibold text-indigo-600 hover:underline dark:text-indigo-300">
-          {expanded ? t('outShowLess') : `${t('outShowAll')} (${day.lines.length})`}
-        </button>
       )}
 
       {tags.length > 0 && (
