@@ -24,7 +24,7 @@ import { Pagination, usePageSize } from '../components/Pagination'
 import { confirmDialog } from '../components/ConfirmDialog'
 import { toast } from '../components/Toast'
 import { TabBar } from './MassPage'
-import { ArrowBackIcon, ChevronDownIcon, CloudOffIcon, MapPinIcon, PencilIcon, PlusIcon, TrashIcon, XIcon } from '../components/Icons'
+import { ArrowBackIcon, ChevronDownIcon, CloudOffIcon, FilterIcon, MapPinIcon, PencilIcon, PlusIcon, TrashIcon, XIcon } from '../components/Icons'
 
 export const input =
   'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800'
@@ -73,6 +73,7 @@ export function useDateFormat() {
     locale,
     date: (iso: string, opts: Intl.DateTimeFormatOptions) => new Date(`${iso}T00:00:00Z`).toLocaleDateString(locale, { timeZone: 'UTC', ...opts }),
     full: (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString(locale, { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
+    monthName: (m: number) => new Date(Date.UTC(2023, m - 1, 1)).toLocaleDateString(locale, { timeZone: 'UTC', month: 'long' }),
     month: (key: string) => new Date(`${key}-01T00:00:00Z`).toLocaleDateString(locale, { timeZone: 'UTC', month: 'long', year: 'numeric' }),
     weekday: (wd: number) => new Date(Date.UTC(2023, 0, 1 + wd)).toLocaleDateString(locale, { timeZone: 'UTC', weekday: 'long' }),
     num: (n: number) => n.toLocaleString(locale),
@@ -104,10 +105,11 @@ function Hl({ text, q }: { text: string; q: string }) {
 // ---- list -------------------------------------------------------------------------------------
 
 type Sort = 'newest' | 'oldest' | 'lines' | 'expenses'
-type Filters = { q: string; period: string; month: string; weekday: string; from: string; to: string; person: string; place: string; exp: boolean; sort: Sort; page: number }
-const NO_FILTERS: Filters = { q: '', period: '', month: '', weekday: '', from: '', to: '', person: '', place: '', exp: false, sort: 'newest', page: 1 }
+type Filters = { q: string; period: string; month: string; year: string; weekday: string; from: string; to: string; person: string; place: string; exp: boolean; sort: Sort; page: number }
+const NO_FILTERS: Filters = { q: '', period: '', month: '', year: '', weekday: '', from: '', to: '', person: '', place: '', exp: false, sort: 'newest', page: 1 }
 // kept while the app is open, so coming back from a day opens the list as it was
 let kept: Filters = NO_FILTERS
+let keptOpen = false
 
 /** الخروجات: the days, newest first, with search and filters. */
 export function OutingsPage({ admin }: { admin: boolean }) {
@@ -115,7 +117,12 @@ export function OutingsPage({ admin }: { admin: boolean }) {
   const { online } = useStore()
   const fmt = useDateFormat()
   const { periods, days, tags, loaded, error } = useOutings()
-  const [f, setF] = useState<Filters>(kept)
+  const [f, setF] = useState<Filters>({ ...NO_FILTERS, ...kept })
+  const [open, setOpenState] = useState(keptOpen)
+  const setOpen = (v: boolean) => {
+    keptOpen = v
+    setOpenState(v)
+  }
   const [size, setSize] = usePageSize('outings', PAGE_SIZES)
   const [adding, setAdding] = useState(false)
 
@@ -131,14 +138,16 @@ export function OutingsPage({ admin }: { admin: boolean }) {
 
   const dayTags = useMemo(() => new Map(days.map(d => [d.id, tagsOf(d, tags)])), [days, tags])
   const hay = useMemo(() => new Map(days.map(d => [d.id, normalizeAr(`${d.label} ${d.lines.join(' ')}`)])), [days])
-  const months = useMemo(() => [...new Set(days.map(d => d.day.slice(0, 7)))].sort().reverse(), [days])
+  const months = useMemo(() => [...new Set(days.map(d => Number(d.day.slice(5, 7))))].sort((a, b) => a - b), [days])
+  const years = useMemo(() => [...new Set(days.map(d => d.day.slice(0, 4)))].sort().reverse(), [days])
 
   const shown = useMemo(() => {
     const nq = normalizeAr(f.q)
     const out = days.filter(d => {
       if (nq && !hay.get(d.id)!.includes(nq)) return false
       if (f.period && (f.period === '-' ? d.period_id : d.period_id !== f.period)) return false
-      if (f.month && d.day.slice(0, 7) !== f.month) return false
+      if (f.month && Number(d.day.slice(5, 7)) !== Number(f.month)) return false
+      if (f.year && d.day.slice(0, 4) !== f.year) return false
       if (f.weekday && weekdayOf(d.day) !== Number(f.weekday) - 1) return false
       if (f.from && d.day < f.from) return false
       if (f.to && d.day > f.to) return false
@@ -158,6 +167,8 @@ export function OutingsPage({ admin }: { admin: boolean }) {
   const page = Math.min(f.page, pages)
   const rows = shown.slice((page - 1) * size, page * size)
   const filtered = JSON.stringify({ ...f, sort: 'newest', page: 1 }) !== JSON.stringify(NO_FILTERS) || f.sort !== 'newest'
+
+  const activeCount = [f.period, f.month, f.year, f.weekday, f.from, f.to, f.person, f.place].filter(Boolean).length + (f.exp ? 1 : 0)
 
   const today = new Date()
   const md = `${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
@@ -209,13 +220,35 @@ export function OutingsPage({ admin }: { admin: boolean }) {
 
       {days.length > 0 && (
         <div className={`${card} space-y-3`}>
-          <input dir="auto" type="search" value={f.q} onChange={e => update({ q: e.target.value })} placeholder={t('outSearch')} className={input} />
+          <div className="flex items-center gap-2">
+            <input dir="auto" type="search" value={f.q} onChange={e => update({ q: e.target.value })} placeholder={t('outSearch')} className={input} />
+            <button
+              type="button"
+              onClick={() => setOpen(!open)}
+              aria-expanded={open}
+              className={`relative flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-semibold ${open ? 'border-indigo-500 bg-indigo-50 text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300' : 'border-slate-300 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800'}`}
+            >
+              <FilterIcon className="size-4" />
+              {t('outFilter')}
+              {activeCount > 0 && <span className="grid min-w-5 place-items-center rounded-full bg-indigo-600 px-1 text-xs text-white">{activeCount}</span>}
+            </button>
+          </div>
+          {open && (
+            <div className="space-y-2">
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             <select value={f.month} onChange={e => update({ month: e.target.value })} className={sel} aria-label={t('outMonth')}>
               <option value="">{t('outMonth')}: {t('all')}</option>
               {months.map(m => (
                 <option key={m} value={m}>
-                  {fmt.month(m)}
+                  {fmt.monthName(m)}
+                </option>
+              ))}
+            </select>
+            <select value={f.year} onChange={e => update({ year: e.target.value })} className={sel} aria-label={t('outYear')}>
+              <option value="">{t('outYear')}: {t('all')}</option>
+              {years.map(y => (
+                <option key={y} value={y}>
+                  {y}
                 </option>
               ))}
             </select>
@@ -226,20 +259,6 @@ export function OutingsPage({ admin }: { admin: boolean }) {
                   {fmt.weekday(wd)}
                 </option>
               ))}
-            </select>
-            <label className="flex items-center gap-2 text-sm text-slate-500">
-              {t('outFrom')}
-              <input type="date" dir="ltr" value={f.from} onChange={e => update({ from: e.target.value })} onClick={openPicker} className={sel} />
-            </label>
-            <label className="flex items-center gap-2 text-sm text-slate-500">
-              {t('outTo')}
-              <input type="date" dir="ltr" value={f.to} onChange={e => update({ to: e.target.value })} onClick={openPicker} className={sel} />
-            </label>
-            <select value={f.sort} onChange={e => update({ sort: e.target.value as Sort })} className={sel} aria-label={t('outSort')}>
-              <option value="newest">{t('outSortNewest')}</option>
-              <option value="oldest">{t('outSortOldest')}</option>
-              <option value="lines">{t('outSortLines')}</option>
-              <option value="expenses">{t('outSortExpenses')}</option>
             </select>
             {people.length > 0 && (
               <select value={f.person} onChange={e => update({ person: e.target.value })} className={sel} aria-label={t('outPerson')}>
@@ -262,11 +281,34 @@ export function OutingsPage({ admin }: { admin: boolean }) {
               </select>
             )}
           </div>
-          <div className="flex flex-wrap items-center gap-3 text-sm">
-            <label className="flex items-center gap-2">
-              <input type="checkbox" checked={f.exp} onChange={e => update({ exp: e.target.checked })} className="size-4 accent-indigo-600" />
-              {t('outHasExpenses')}
+          <div className="grid grid-cols-2 gap-2">
+            <label className="flex items-center gap-2 text-sm text-slate-500">
+              {t('outFrom')}
+              <input type="date" dir="ltr" value={f.from} onChange={e => update({ from: e.target.value })} onClick={openPicker} className={sel} />
             </label>
+            <label className="flex items-center gap-2 text-sm text-slate-500">
+              {t('outTo')}
+              <input type="date" dir="ltr" value={f.to} onChange={e => update({ to: e.target.value })} onClick={openPicker} className={sel} />
+            </label>
+          </div>
+          <label className="flex items-center gap-2 text-sm text-slate-500">
+            {t('outSortBy')}
+            <select value={f.sort} onChange={e => update({ sort: e.target.value as Sort })} className={sel} aria-label={t('outSort')}>
+              <option value="newest">{t('outSortNewest')}</option>
+              <option value="oldest">{t('outSortOldest')}</option>
+              <option value="lines">{t('outSortLines')}</option>
+              <option value="expenses">{t('outSortExpenses')}</option>
+            </select>
+          </label>
+            </div>
+          )}
+          <div className="flex flex-wrap items-center gap-3 text-sm">
+            {open && (
+              <label className="flex items-center gap-2">
+                <input type="checkbox" checked={f.exp} onChange={e => update({ exp: e.target.checked })} className="size-4 accent-indigo-600" />
+                {t('outHasExpenses')}
+              </label>
+            )}
             <span className="text-slate-500">{t('outResults').replace('{n}', String(shown.length))}</span>
             {filtered && (
               <button onClick={() => update({ ...NO_FILTERS })} className="ms-auto font-semibold text-indigo-600 hover:underline dark:text-indigo-300">

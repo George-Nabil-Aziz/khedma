@@ -65,6 +65,9 @@ export const ChevronUpIcon = ({ className = 'size-4' }: P) => (
 export const ChevronDownIcon = ({ className = 'size-4' }: P) => (
   <svg {...base} className={className}><path d="m6 9 6 6 6-6" /></svg>
 )
+export const FilterIcon = ({ className = 'size-4' }: P) => (
+  <svg {...base} className={className}><path d="M3 5h18l-7 8v6l-4 2v-8L3 5Z" /></svg>
+)
 export const SortIcon = ({ className = 'size-3.5' }: P) => (
   <svg {...base} className={className}><path d="m7 15 5 5 5-5M7 9l5-5 5 5" /></svg>
 )
