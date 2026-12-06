@@ -1,9 +1,9 @@
 import { useSyncExternalStore } from 'react'
 import { get, setMany } from 'idb-keyval'
 import { supabase } from './supabase'
-import { detectExpenses, type Expense, type ParsedJournal, type TagLike } from './journal'
+import { detectExpenses, isSeparator, type Expense, type ParsedJournal, type TagLike } from './journal'
 
-export { normalizeAr, highlightRanges, parseJournal, detectExpenses, tagsOf } from './journal'
+export { isSeparator, normalizeAr, highlightRanges, parseJournal, detectExpenses, tagsOf } from './journal'
 export type { Expense, ParsedDay, ParsedPeriod, ParsedJournal } from './journal'
 
 /*
@@ -60,7 +60,7 @@ export async function refreshOutings() {
   if (error) return set({ loading: false, error: error.message })
   const data = {
     periods: periods.data as OutingPeriod[],
-    days: (days.data as OutingDay[]).map(d => ({ ...d, expenses: ((d.expenses ?? []) as Expense[]).map(e => ({ amount: Number(e.amount), note: e.note ?? '' })) })),
+    days: (days.data as OutingDay[]).map(d => ({ ...d, lines: (d.lines ?? []).filter(l => !isSeparator(l)), expenses: ((d.expenses ?? []) as Expense[]).map(e => ({ amount: Number(e.amount), note: e.note ?? '' })) })),
     tags: tags.data as OutingTag[],
   }
   set({ ...data, loading: false })
@@ -96,7 +96,7 @@ export const deletePeriod = (id: string) => run(supabase.from('outing_periods').
 /** The day already written for this date (YYYY-MM-DD), if any. */
 export const findDay = (iso: string, days: OutingDay[]) => days.find(d => d.day === iso)
 
-const clean = (i: DayInput) => ({ ...i, label: i.label.trim(), lines: i.lines.map(l => l.trim()).filter(Boolean), expenses: i.expenses.filter(e => Number.isFinite(e.amount) && e.amount > 0) })
+const clean = (i: DayInput) => ({ ...i, label: i.label.trim(), lines: i.lines.map(l => l.trim()).filter(l => l && !isSeparator(l)), expenses: i.expenses.filter(e => Number.isFinite(e.amount) && e.amount > 0) })
 
 export async function createDay(input: DayInput): Promise<{ id: string } | { error: string }> {
   const { data, error } = await supabase.from('outing_days').insert(clean(input)).select('id').single()

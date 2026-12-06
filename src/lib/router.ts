@@ -30,12 +30,11 @@ export type Route =
   | { name: 'outing'; id: string } // #/outing/<id>: one day
   | { name: 'outings-stats' }
   | { name: 'outings-tags' }
-  | { name: 'outings-periods' }
   | { name: 'mass-services' }
   | { name: 'mass-kinds' }
   | { name: 'mass'; id: string } // #/mass/<id>
 
-const STATIC = ['new', 'sync', 'fields', 'attendance', 'audit', 'share', 'users', 'classes', 'profile', 'settings', 'trips', 'install', 'help', 'notifications', 'days', 'export', 'masses', 'mass-names', 'mass-servants', 'mass-children', 'outings', 'outings-stats', 'outings-tags', 'outings-periods', 'mass-services', 'mass-kinds'] as const
+const STATIC = ['new', 'sync', 'fields', 'attendance', 'audit', 'share', 'users', 'classes', 'profile', 'settings', 'trips', 'install', 'help', 'notifications', 'days', 'export', 'masses', 'mass-names', 'mass-servants', 'mass-children', 'outings', 'outings-stats', 'outings-tags', 'mass-services', 'mass-kinds'] as const
 
 export type Path = '/' | `/${(typeof STATIC)[number]}` | `/child/${string}` | `/trip/${string}` | `/mass/${string}` | `/outing/${string}`
 

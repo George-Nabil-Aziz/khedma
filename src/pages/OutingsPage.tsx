@@ -9,6 +9,7 @@ import {
   detectExpenses,
   highlightRanges,
   loadOutings,
+  isSeparator,
   normalizeAr,
   tagsOf,
   updateDay,
@@ -47,11 +48,10 @@ export function OutingsTabs({ active, admin }: { active: 'list' | 'stats' | 'tag
     ...(admin
       ? [
           { on: active === 'tags', label: t('outTabTags'), path: '/outings-tags' as const },
-          { on: active === 'periods', label: t('outTabPeriods'), path: '/outings-periods' as const },
         ]
       : []),
   ]
-  return <TabBar cols={admin ? 4 : 2} tabs={tabs} />
+  return <TabBar cols={admin ? 3 : 2} tabs={tabs} />
 }
 
 export function OfflineNote() {
@@ -130,9 +130,8 @@ export function OutingsPage({ admin }: { admin: boolean }) {
     setF(next)
   }
 
-  const periodName = useMemo(() => new Map(periods.map(p => [p.id, p.name])), [periods])
   const dayTags = useMemo(() => new Map(days.map(d => [d.id, tagsOf(d, tags)])), [days, tags])
-  const hay = useMemo(() => new Map(days.map(d => [d.id, normalizeAr(`${d.label} ${d.lines.join(' ')} ${periodName.get(d.period_id ?? '') ?? ''}`)])), [days, periodName])
+  const hay = useMemo(() => new Map(days.map(d => [d.id, normalizeAr(`${d.label} ${d.lines.join(' ')}`)])), [days])
   const months = useMemo(() => [...new Set(days.map(d => d.day.slice(0, 7)))].sort().reverse(), [days])
 
   const shown = useMemo(() => {
@@ -213,15 +212,6 @@ export function OutingsPage({ admin }: { admin: boolean }) {
         <div className={`${card} space-y-3`}>
           <input dir="auto" type="search" value={f.q} onChange={e => update({ q: e.target.value })} placeholder={t('outSearch')} className={input} />
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            <select value={f.period} onChange={e => update({ period: e.target.value })} className={sel} aria-label={t('outPeriod')}>
-              <option value="">{t('outPeriod')}: {t('all')}</option>
-              {periods.map(p => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-              <option value="-">{t('outNoPeriod')}</option>
-            </select>
             <select value={f.month} onChange={e => update({ month: e.target.value })} className={sel} aria-label={t('outMonth')}>
               <option value="">{t('outMonth')}: {t('all')}</option>
               {months.map(m => (
@@ -372,7 +362,6 @@ function DayCard({
                 <Hl text={day.label} q={q} />
               </span>
             )}
-            {period && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-600 dark:bg-slate-800 dark:text-slate-300">{period.name}</span>}
           </div>
         </div>
         {admin && (
@@ -537,7 +526,7 @@ function DayForm({ initial, onDone, onCancel }: { initial?: OutingDay; onDone: (
       } else period = null
     }
     const expenses: Expense[] = rows.map(r => ({ amount: Number(r.amount), note: r.note.trim() })).filter(r => r.amount > 0)
-    const input = { period_id: period, day: date, label, lines: text.split('\n'), expenses }
+    const input = { period_id: period, day: date, label, lines: text.split('\n').filter(l => !isSeparator(l)), expenses }
     const err = initial ? await updateDay(initial.id, input) : 'error' in (await createDay(input)) ? t('outDuplicateDay') : null
     setBusy(false)
     if (err) setError(err)
@@ -552,20 +541,7 @@ function DayForm({ initial, onDone, onCancel }: { initial?: OutingDay; onDone: (
           <span className="text-sm font-semibold">{t('outDate')}</span>
           <input type="date" required dir="ltr" value={date} onChange={e => setDate(e.target.value)} onClick={openPicker} disabled={busy} className={input} />
         </label>
-        <label className="flex flex-col gap-1.5">
-          <span className="text-sm font-semibold">{t('outPeriod')}</span>
-          <select value={periodId} onChange={e => setPeriodId(e.target.value)} disabled={busy} className={input}>
-            <option value="">{t('outNoPeriod')}</option>
-            {periods.map(p => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-            <option value="__new">{t('outNewPeriod')}</option>
-          </select>
-        </label>
       </div>
-      {periodId === '__new' && <input dir="auto" value={newPeriod} onChange={e => setNewPeriod(e.target.value)} placeholder={t('outPeriodName')} className={input} />}
       <label className="flex flex-col gap-1.5">
         <span className="text-sm font-semibold">{t('outLabel')}</span>
         <input dir="auto" value={label} onChange={e => setLabel(e.target.value)} disabled={busy} className={input} />

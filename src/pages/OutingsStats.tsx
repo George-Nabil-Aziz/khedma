@@ -40,11 +40,6 @@ export function OutingsStatsPage({ admin }: { admin: boolean }) {
   }, [])
 
   const s = useMemo(() => {
-    const byPeriod = periods.map(p => {
-      const mine = days.filter(d => d.period_id === p.id)
-      const dates = mine.map(d => d.day).sort()
-      return { p, count: mine.length, from: dates[0], to: dates[dates.length - 1], spent: mine.reduce((a, d) => a + totalOf(d), 0) }
-    })
     const month = new Map<string, number>()
     const weekday = new Array<number>(7).fill(0)
     const people = new Map<string, number>()
@@ -59,7 +54,6 @@ export function OutingsStatsPage({ admin }: { admin: boolean }) {
     }
     const lines = days.flatMap(d => d.expenses.map(e => ({ day: d.day, id: d.id, ...e }))).sort((a, b) => b.amount - a.amount).slice(0, 10)
     return {
-      byPeriod,
       months: [...month].sort((a, b) => a[0].localeCompare(b[0])),
       weekday,
       people: top(people),
@@ -100,27 +94,8 @@ export function OutingsStatsPage({ admin }: { admin: boolean }) {
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {tile(t('outStatDays'), fmt.num(days.length))}
               {tile(t('outStatLines'), fmt.num(s.lineCount))}
-              {tile(t('outStatPeriods'), fmt.num(periods.length))}
               {tile(`${t('outStatExpenses')} (${t('outEgp')})`, fmt.num(s.spent))}
             </div>,
-          )}
-          {section(
-            t('outByPeriod'),
-            periods.length === 0 ? (
-              none
-            ) : (
-              <div className="space-y-3">
-                {s.byPeriod.map(x => (
-                  <div key={x.p.id} className="space-y-0.5">
-                    <Bar label={x.p.name} value={x.count} max={maxOf(s.byPeriod.map(y => y.count))} />
-                    <p className="text-xs text-slate-500">
-                      {x.from ? `${fmt.date(x.from, { day: 'numeric', month: 'short', year: 'numeric' })} – ${fmt.date(x.to, { day: 'numeric', month: 'short', year: 'numeric' })} · ` : ''}
-                      {fmt.num(x.spent)} {t('outEgp')}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            ),
           )}
           {section(
             t('outByMonth'),

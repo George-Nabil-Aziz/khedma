@@ -76,6 +76,9 @@ function addDays(iso: string, n: number): string {
   return `${t.getUTCFullYear()}-${pad(t.getUTCMonth() + 1)}-${pad(t.getUTCDate())}`
 }
 
+/** A line that only separates ("=====", "-----", "_____"): never kept. */
+export const isSeparator = (line: string) => /^[\s=_\-ـ–—*~#.•]*$/.test(line) && /[=_\-ـ–—*~#]{3,}/.test(line.replace(/\s/g, ''))
+
 // ---- journal text --------------------------------------------------------------------------------
 
 /**
@@ -106,7 +109,7 @@ export function parseJournal(text: string): ParsedJournal {
 
   for (const raw of text.replace(/^\uFEFF/, '').split(/\r?\n/)) {
     const t = toWestern(raw).trim()
-    if (!t) continue
+    if (!t || isSeparator(t)) continue
 
     const head = t.match(/^(.*?)\s+-\s+from\b(.*)$/i)
     if (head) {
