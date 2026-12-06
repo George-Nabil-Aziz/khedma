@@ -26,8 +26,11 @@ import { NotificationsPage } from './pages/NotificationsPage'
 import { DaysPage } from './pages/DaysPage'
 import { MassChildrenPage, MassNamesPage, MassPage, MassServantsPage, MassServicesPage, MassesPage } from './pages/MassPage'
 import { MassKindsPage } from './pages/MassKindsPage'
-import { MassSharePage } from './pages/MassSharePage'
+import { OutingDayPage, OutingsPage } from './pages/OutingsPage'
+import { OutingsImportPage, OutingsPeriodsPage, OutingsTagsPage } from './pages/OutingsTools'
+import { OutingsStatsPage } from './pages/OutingsStats'
 import { refreshMassAccess, useMassAccess } from './lib/mass'
+import { refreshOutingsAccess, useOutingsAccess } from './lib/outings'
 import { ExportPage } from './pages/ExportPage'
 
 export default function App() {
@@ -76,18 +79,22 @@ function Routes({ email, userId, admin }: { email: string; userId: string; admin
   // القداس: admins, and members who joined with a code (hidden until the server says so)
   const massAccess = useMassAccess()
   const mass = admin || massAccess
+  // الخروجات: the same — admins, and members who joined with a code
+  const outingsAccess = useOutingsAccess()
+  const outings = admin || outingsAccess
 
   // Mounted only once AccountGate let the account in — then start loading / syncing.
   useEffect(() => {
     startStore(userId)
     keepPushOn(lang)
     refreshMassAccess()
+    refreshOutingsAccess()
   }, [userId])
   // opened after 30 days idle: straight to signing in, never the app first and then out on a tap
   if (useIdleSignOut()) return <div className="h-full" />
 
   const page = (title: TKey, body: ReactNode) => (
-    <Layout email={email} admin={admin} mass={mass} title={t(title)}>
+    <Layout email={email} admin={admin} mass={mass} outings={outings} title={t(title)}>
       {body}
     </Layout>
   )
@@ -103,7 +110,7 @@ function Routes({ email, userId, admin }: { email: string; userId: string; admin
     )
 
   // Pages that work without a class; everything else needs one.
-  if (route.name === 'share') return page('share', <SharePage />)
+  if (route.name === 'share') return page('share', <SharePage admin={admin} />)
   if (route.name === 'sync') return settings(<SyncPage />)
   if (route.name === 'install') return settings(<InstallPage />)
   if (route.name === 'help') return settings(<HelpPage admin={admin} />)
@@ -111,7 +118,12 @@ function Routes({ email, userId, admin }: { email: string; userId: string; admin
   if (route.name === 'profile') return page('profile', <ProfilePage email={email} admin={admin} />)
   if (admin && route.name === 'users') return page('users', <UsersPage myId={userId} />)
   if (admin && route.name === 'audit') return page('audit', <AuditPage />)
-  if (mass && route.name === 'mass-share') return page('mass', <MassSharePage admin={admin} />)
+  if (outings && route.name === 'outings') return page('outings', <OutingsPage admin={admin} />)
+  if (outings && route.name === 'outing') return page('outings', <OutingDayPage id={route.id} admin={admin} />)
+  if (outings && route.name === 'outings-stats') return page('outings', <OutingsStatsPage admin={admin} />)
+  if (admin && route.name === 'outings-tags') return page('outings', <OutingsTagsPage />)
+  if (admin && route.name === 'outings-periods') return page('outings', <OutingsPeriodsPage />)
+  if (admin && route.name === 'outings-import') return page('outings', <OutingsImportPage />)
   if (mass && route.name === 'masses') return page('mass', <MassesPage />)
   if (mass && route.name === 'mass-services') return page('mass', <MassServicesPage />)
   if (mass && route.name === 'mass-names') return page('mass', <MassNamesPage />)

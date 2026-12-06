@@ -158,3 +158,6 @@ export const HashIcon = ({ className = 'size-5' }: P) => (
 export const LinkIcon = ({ className = 'size-4' }: P) => (
   <svg {...base} className={className}><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></svg>
 )
+export const MapPinIcon = ({ className = 'size-5' }: P) => (
+  <svg {...base} className={className}><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0Z" /><circle cx="12" cy="10" r="3" /></svg>
+)

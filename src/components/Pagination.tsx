@@ -7,10 +7,10 @@ export const PAGE_SIZES = [5, 10, 15, 20] as const
 const DEFAULT_SIZE = 20
 
 /** Rows-per-page choice, remembered on this device per table (`key`). */
-export function usePageSize(key: string) {
+export function usePageSize(key: string, sizes: readonly number[] = PAGE_SIZES) {
   const [size, setSize] = useState<number>(() => {
     const n = Number(load(`pageSize:${key}`))
-    return (PAGE_SIZES as readonly number[]).includes(n) ? n : DEFAULT_SIZE
+    return sizes.includes(n) ? n : sizes.includes(DEFAULT_SIZE) ? DEFAULT_SIZE : sizes[0]
   })
   return [
     size,
@@ -28,12 +28,14 @@ export function Pagination({
   total,
   onPage,
   onSize,
+  sizes = PAGE_SIZES,
 }: {
   page: number
   size: number
   total: number
   onPage: (p: number) => void
   onSize: (n: number) => void
+  sizes?: readonly number[]
 }) {
   const { t } = useI18n()
   const pages = Math.max(1, Math.ceil(total / size))
@@ -58,7 +60,7 @@ export function Pagination({
           onChange={e => onSize(Number(e.target.value))}
           className="rounded-lg border border-slate-300 bg-white px-2 py-1 font-semibold text-slate-800 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
         >
-          {PAGE_SIZES.map(n => (
+          {sizes.map(n => (
             <option key={n} value={n}>
               {n}
             </option>

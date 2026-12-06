@@ -26,19 +26,24 @@ export type Route =
   | { name: 'mass-names' }
   | { name: 'mass-servants' }
   | { name: 'mass-children' }
-  | { name: 'mass-share' }
+  | { name: 'outings' }
+  | { name: 'outing'; id: string } // #/outing/<id>: one day
+  | { name: 'outings-stats' }
+  | { name: 'outings-tags' }
+  | { name: 'outings-periods' }
+  | { name: 'outings-import' }
   | { name: 'mass-services' }
   | { name: 'mass-kinds' }
   | { name: 'mass'; id: string } // #/mass/<id>
 
-const STATIC = ['new', 'sync', 'fields', 'attendance', 'audit', 'share', 'users', 'classes', 'profile', 'settings', 'trips', 'install', 'help', 'notifications', 'days', 'export', 'masses', 'mass-names', 'mass-servants', 'mass-children', 'mass-share', 'mass-services', 'mass-kinds'] as const
+const STATIC = ['new', 'sync', 'fields', 'attendance', 'audit', 'share', 'users', 'classes', 'profile', 'settings', 'trips', 'install', 'help', 'notifications', 'days', 'export', 'masses', 'mass-names', 'mass-servants', 'mass-children', 'outings', 'outings-stats', 'outings-tags', 'outings-periods', 'outings-import', 'mass-services', 'mass-kinds'] as const
 
-export type Path = '/' | `/${(typeof STATIC)[number]}` | `/child/${string}` | `/trip/${string}` | `/mass/${string}`
+export type Path = '/' | `/${(typeof STATIC)[number]}` | `/child/${string}` | `/trip/${string}` | `/mass/${string}` | `/outing/${string}`
 
 function parse(hash: string): Route {
   const path = hash.replace(/^#\/?/, '')
   const fixed = STATIC.find(s => s === path)
-  if (fixed) return { name: fixed }
+  if (fixed) return { name: fixed } as Route // (a union this long is too big for TS to check)
   const m = path.match(/^child\/([\w-]+)(\/edit)?$/)
   if (m) return { name: m[2] ? 'edit' : 'child', id: m[1] }
   const trip = path.match(/^trip\/([\w-]+)$/)

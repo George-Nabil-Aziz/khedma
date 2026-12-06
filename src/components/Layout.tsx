@@ -13,6 +13,7 @@ import {
   BusIcon,
   CalendarCheckIcon,
   ChurchIcon,
+  MapPinIcon,
   ChevronDownIcon,
   DownloadIcon,
   HistoryIcon,
@@ -30,7 +31,7 @@ import {
   UsersIcon,
 } from './Icons'
 
-export function Layout({ email, admin, mass, title, children }: { email: string; admin: boolean; mass: boolean; title: string; children: ReactNode }) {
+export function Layout({ email, admin, mass, outings, title, children }: { email: string; admin: boolean; mass: boolean; outings: boolean; title: string; children: ReactNode }) {
   const [open, setOpen] = useState(false)
   const { t } = useI18n()
   const route = useRoute()
@@ -131,9 +132,15 @@ export function Layout({ email, admin, mass, title, children }: { email: string;
             {t('export')}
           </button>
           {mass && (
-            <button className={item(route.name === 'masses' || route.name === 'mass' || route.name === 'mass-names' || route.name === 'mass-servants' || route.name === 'mass-children' || route.name === 'mass-share' || route.name === 'mass-services')} onClick={() => nav('/masses')}>
+            <button className={item(route.name === 'masses' || route.name === 'mass' || route.name === 'mass-names' || route.name === 'mass-servants' || route.name === 'mass-children' || route.name === 'mass-services')} onClick={() => nav('/masses')}>
               <ChurchIcon />
               {t('mass')}
+            </button>
+          )}
+          {outings && (
+            <button className={item(route.name.startsWith('outing'))} onClick={() => nav('/outings')}>
+              <MapPinIcon />
+              {t('outings')}
             </button>
           )}
           <div className="mx-3 my-2 border-t border-slate-200 dark:border-slate-800" />

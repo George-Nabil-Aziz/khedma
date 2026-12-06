@@ -169,27 +169,30 @@ function nextBirthday(birthDate: string, today: string): string | null {
 function message(list: { kid: Kid; birthday: string }[], today: string, lang: string) {
   const ar = lang !== 'en'
   const first = list[0]
+  const fmt = (b: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(ar ? 'ar-EG-u-nu-latn' : 'en-GB', { ...o, timeZone: 'UTC' }).format(new Date(b + 'T00:00Z'))
+  // "النهارده" / "بكرة" / "يوم السبت"
   const when = (b: string) => {
     const days = daysBetween(today, b)
     if (days === 0) return ar ? 'النهارده' : 'today'
     if (days === 1) return ar ? 'بكرة' : 'tomorrow'
-    const name = new Intl.DateTimeFormat(ar ? 'ar-EG-u-nu-latn' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(b + 'T00:00Z'))
-    return ar ? `يوم ${name}` : `on ${name}`
+    const weekday = fmt(b, { weekday: 'long' })
+    return ar ? `يوم ${weekday}` : `on ${weekday}`
   }
   const age = (k: Kid, b: string) => Number(b.slice(0, 4)) - Number(k.birth_date.slice(0, 4))
-  const line = (m: { kid: Kid; birthday: string }) =>
-    ar ? `${m.kid.full_name} — ${when(m.birthday)} (${age(m.kid, m.birthday)} سنة)` : `${m.kid.full_name} — ${when(m.birthday)} (turns ${age(m.kid, m.birthday)})`
+  // one piece per line: name, when, the date (with the year), the age
+  const block = (m: { kid: Kid; birthday: string }) =>
+    [m.kid.full_name, when(m.birthday), fmt(m.birthday, { day: 'numeric', month: 'long', year: 'numeric' }), ar ? `${age(m.kid, m.birthday)} سنة` : `turns ${age(m.kid, m.birthday)}`].join('\n')
   if (list.length === 1)
     return {
       // plain text only: a notification can't show bold (and Arabic has no bold letters to fake it with)
-      title: ar ? `🎂 عيد ميلاد: ${first.kid.full_name}` : `🎂 Birthday: ${first.kid.full_name}`,
-      body: line(first),
+      title: ar ? '🎂 عيد ميلاد' : '🎂 Birthday',
+      body: block(first),
       url: `#/child/${first.kid.client_id}`,
       tag: `bd-${first.kid.client_id}-${first.birthday}`,
     }
   return {
     title: ar ? `🎂 ${list.length} أعياد ميلاد` : `🎂 ${list.length} birthdays`,
-    body: list.map(line).join('\n'),
+    body: list.map(block).join('\n\n'),
     url: '#/',
     tag: `bd-${today}-${list.length}`,
   }

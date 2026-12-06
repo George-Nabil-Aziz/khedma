@@ -229,9 +229,9 @@ function Num({ n }: { n: number }) {
  * A bar of equal-width tabs in one row — the phone look of the app's other tab bars (boxes, the open
  * one filled with the accent); short text that never wraps, so four fit at 360px.
  */
-function TabBar({ cols, tabs }: { cols: 3 | 4; tabs: { on: boolean; label: string; path: Path }[] }) {
+export function TabBar({ cols, tabs }: { cols: 2 | 3 | 4 | 5; tabs: { on: boolean; label: string; path: Path }[] }) {
   return (
-    <nav className={`grid max-w-xl gap-1.5 ${cols === 4 ? 'grid-cols-4' : 'grid-cols-3'}`}>
+    <nav className={`grid max-w-xl gap-1.5 ${{ 2: 'grid-cols-2', 3: 'grid-cols-3', 4: 'grid-cols-4', 5: 'grid-cols-5' }[cols]}`}>
       {tabs.map(x => (
         <button
           key={x.path}
@@ -248,17 +248,16 @@ function TabBar({ cols, tabs }: { cols: 3 | 4; tabs: { on: boolean; label: strin
   )
 }
 
-/** The tabs of القداس: the masses, the names to pick from, the services, and sharing. */
-export function MassTabs({ active }: { active: 'masses' | 'names' | 'services' | 'share' }) {
+/** The tabs of القداس: the masses, the names to pick from, and the services. */
+export function MassTabs({ active }: { active: 'masses' | 'names' | 'services' }) {
   const { t } = useI18n()
   return (
     <TabBar
-      cols={4}
+      cols={3}
       tabs={[
         { on: active === 'masses', label: t('massList'), path: '/masses' },
         { on: active === 'names', label: t('massNames'), path: '/mass-names' },
         { on: active === 'services', label: t('massServices'), path: '/mass-services' },
-        { on: active === 'share', label: t('share'), path: '/mass-share' },
       ]}
     />
   )
