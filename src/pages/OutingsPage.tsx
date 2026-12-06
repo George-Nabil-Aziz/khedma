@@ -46,7 +46,7 @@ export function OutingsTabs({ active, admin }: { active: 'list' | 'stats' | 'tag
     { on: active === 'stats', label: t('outTabStats'), path: '/outings-stats' as const },
     ...(admin
       ? [
-          { on: active === 'tags', label: t('outTabTags'), path: '/outings-tags' as const },
+          { on: active === 'tags', label: t('outTabPeople'), path: '/outings-tags' as const },
         ]
       : []),
   ]
