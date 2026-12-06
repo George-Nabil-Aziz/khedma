@@ -390,8 +390,11 @@ function DayCard({
       {lines.length > 0 && (
         <ul className="list-disc space-y-1 ps-5 leading-relaxed marker:text-slate-400">
           {lines.map((l, i) => (
-            <li key={i} dir="auto" className="break-words">
-              <Hl text={l} q={q} />
+            // the bullet stays on the page's side; an English line only reads left-to-right inside it
+            <li key={i} className="break-words">
+              <bdi>
+                <Hl text={l} q={q} />
+              </bdi>
             </li>
           ))}
         </ul>
