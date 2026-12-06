@@ -9,7 +9,6 @@ import {
   detectExpenses,
   highlightRanges,
   loadOutings,
-  isSeparator,
   normalizeAr,
   tagsOf,
   updateDay,
@@ -526,7 +525,7 @@ function DayForm({ initial, onDone, onCancel }: { initial?: OutingDay; onDone: (
       } else period = null
     }
     const expenses: Expense[] = rows.map(r => ({ amount: Number(r.amount), note: r.note.trim() })).filter(r => r.amount > 0)
-    const input = { period_id: period, day: date, label, lines: text.split('\n').filter(l => !isSeparator(l)), expenses }
+    const input = { period_id: period, day: date, label, lines: text.split('\n'), expenses }
     const err = initial ? await updateDay(initial.id, input) : 'error' in (await createDay(input)) ? t('outDuplicateDay') : null
     setBusy(false)
     if (err) setError(err)
